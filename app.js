@@ -2,7 +2,7 @@ const FIXED_API_URL = 'https://script.google.com/macros/s/AKfycbwxEzEpqvZs7qXRvX
 const FIXED_TG_TOKEN = '9253616991:AAH8Prmu9IPnbxBfUhkYhdidGJbO2MCi1QA';
 const FIXED_TG_CHAT_ID = '5756631103';
 const FIXED_TG_TIME = '18:00';
-const STORAGE_KEY = 'sak_coffee_pos_v41_final_clean_v1';
+const STORAGE_KEY = 'sak_coffee_pos_v41_cross_pc_sync_v1';
 
 const DEFAULT_DATA = {
   settings: {
@@ -134,6 +134,88 @@ function injectResponsiveAndSelectStyles() {
   document.head.appendChild(st);
 }
 
+function parseOrderDateSafe(val) {
+  if (!val) return new Date();
+  if (val instanceof Date) {
+    return isNaN(val.getTime()) ? new Date() : val;
+  }
+  const s = String(val).trim();
+  const isoNoSec = s.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})$/);
+  if (isoNoSec) {
+    const d1 = new Date(isoNoSec[1] + 'T' + isoNoSec[2] + ':00');
+    if (!isNaN(d1.getTime())) return d1;
+  }
+  const dmy = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})(?:\s+(\d{1,2}:\d{2}(?::\d{2})?))?/);
+  if (dmy) {
+    const timePart = dmy[4] || '00:00:00';
+    const d2 = new Date(dmy[3] + '-' + String(dmy[2]).padStart(2, '0') + '-' + String(dmy[1]).padStart(2, '0') + 'T' + timePart);
+    if (!isNaN(d2.getTime())) return d2;
+  }
+  const d3 = new Date(s);
+  if (!isNaN(d3.getTime())) return d3;
+  return new Date();
+}
+
+function formatOrderDateDisplay(val) {
+  const dt = parseOrderDateSafe(val);
+  return dt.toLocaleString('en-GB', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+}
+
+function normalizeOrderRecord(o) {
+  if (!o || typeof o !== 'object') return null;
+  const rate = Number((state && state.settings && state.settings.exchangeRate) || o.exchange_rate || 4100);
+  let items = [];
+  if (Array.isArray(o.items) && o.items.length) {
+    items = o.items;
+  } else if (typeof o.items_json === 'string' && o.items_json.trim().startsWith('[')) {
+    try {
+      const parsed = JSON.parse(o.items_json);
+      if (Array.isArray(parsed)) items = parsed;
+    } catch (e) {}
+  }
+
+  let totalUsd = Number(o.total_usd || 0);
+  const rawPay = String(o.payment_method || '').trim();
+  const khrMatch = rawPay.match(/^(\d+(?:\.\d+)?)\s*(Cash|KHQR|ABA|ACLEDA|Card|QR)?$/i);
+  if ((!totalUsd || totalUsd <= 0) && khrMatch) {
+    const khrVal = Number(khrMatch[1]);
+    if (khrVal >= 100) {
+      totalUsd = Number((khrVal / rate).toFixed(2));
+    }
+  }
+
+  let paymentMethod = rawPay || 'Cash';
+  if (khrMatch && khrMatch[2]) {
+    paymentMethod = khrMatch[2];
+  } else if (/^\d+(\.\d+)?$/.test(rawPay)) {
+    paymentMethod = 'Cash';
+  }
+
+  const dtObj = parseOrderDateSafe(o.created_at);
+  return {
+    ...o,
+    id: o.id || Date.now(),
+    order_code: String(o.order_code || o.id || ''),
+    created_at: dtObj.toISOString(),
+    subtotal: Number(o.subtotal ?? o.subtotal_usd ?? totalUsd ?? 0),
+    discount_name: String(o.discount_name || ''),
+    discount: Number(o.discount ?? o.discount_usd ?? 0),
+    total_usd: Number((totalUsd || 0).toFixed(2)),
+    total_khr: Number(o.total_khr || Math.round((totalUsd || 0) * rate)),
+    payment_method: paymentMethod,
+    order_type: String(o.order_type || 'Takeaway'),
+    items: items,
+    items_summary: String(o.items_summary || ''),
+    synced: true
+  };
+}
+
 function loadInitialState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -155,7 +237,7 @@ function loadInitialState() {
       discounts: (Array.isArray(parsed.discounts) && parsed.discounts.length)
         ? parsed.discounts
         : JSON.parse(JSON.stringify(DEFAULT_DATA.discounts)),
-      orders: Array.isArray(parsed.orders) ? parsed.orders : [],
+      orders: Array.isArray(parsed.orders) ? parsed.orders.map(normalizeOrderRecord).filter(Boolean) : [],
       heldOrders: Array.isArray(parsed.heldOrders) ? parsed.heldOrders : []
     });
     localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
@@ -187,14 +269,7 @@ function fmtKhr(usd) { return Math.round((usd || 0) * Number(state.settings.exch
 
 function toLocalDateStr(d) {
   if (!d) return '';
-  if (d instanceof Date) {
-    if (isNaN(d.getTime())) return '';
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  }
-  const s = String(d).trim();
-  const dmy = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/);
-  if (dmy) return dmy[3] + '-' + String(dmy[2]).padStart(2, '0') + '-' + String(dmy[1]).padStart(2, '0');
-  const dt = new Date(s);
+  const dt = parseOrderDateSafe(d);
   if (isNaN(dt.getTime())) return '';
   return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
 }
@@ -206,6 +281,22 @@ function extractOrderItems(o) {
     try { const arr = JSON.parse(o.items_json); if (Array.isArray(arr)) return arr; } catch (e) {}
   }
   return [];
+}
+
+function formatOrderItemsText(o) {
+  const arr = extractOrderItems(o);
+  if (arr.length) {
+    return arr.map(i => (i.name || 'ទំនិញ') + (i.size ? ' (' + i.size + ')' : '') + ' x' + (i.qty || 1)).join(', ');
+  }
+  if (o && o.items_summary) return String(o.items_summary);
+  if (o && Number(o.total_usd || 0) > 0) {
+    const rate = Number(state.settings.exchangeRate || 4100);
+    const matchProd = (state.products || []).find(p => Math.abs(Number(p.price_usd || 0) - Number(o.total_usd || 0)) < 0.03);
+    if (matchProd) return matchProd.name + ' x1';
+    const approxKhr = Math.round(Number(o.total_usd || 0) * rate);
+    return 'ភេសជ្ជៈ (' + approxKhr.toLocaleString('en-US') + ' ៛) x1';
+  }
+  return '-';
 }
 
 function sanitizeItemsForPayload(items) {
@@ -459,14 +550,14 @@ async function completeOrder(doPrint) {
   const t = calcTotals(), now = new Date();
   const code = 'SC-' + now.toISOString().slice(2,10).replace(/-/g,'') + '-' + String(now.getTime()).slice(-4);
   const itemsCopy = sanitizeItemsForPayload(cart);
-  const order = {
+  const order = normalizeOrderRecord({
     id: Date.now(), order_code: code, subtotal: Number(t.subtotal.toFixed(2)),
     discount_name: t.discountName, discount: Number(t.discount.toFixed(2)),
     total_usd: Number(t.total.toFixed(2)), exchange_rate: Number(state.settings.exchangeRate || 4100),
     total_khr: Math.round(t.total * Number(state.settings.exchangeRate || 4100)),
     payment_method: selectedPay, order_type: document.getElementById('orderTypeSelect')?.value || 'Takeaway',
     created_at: now.toISOString(), synced: true, items: itemsCopy, items_json: JSON.stringify(itemsCopy)
-  };
+  });
   state.orders.unshift(order); saveState(); closeCheckout(); clearCart();
   if (doPrint) printReceipt(order);
   renderOrders();
@@ -476,7 +567,7 @@ async function completeOrder(doPrint) {
 function printReceipt(o) {
   const items = extractOrderItems(o), el = document.getElementById('receipt-print');
   if (!el) return;
-  el.innerHTML = '<div style="text-align:center; border-bottom:1px dashed #000; padding-bottom:6px; margin-bottom:6px;"><div style="font-size:16px; font-weight:700;">' + state.settings.shopName + '</div><div style="font-size:11px;">' + state.settings.shopAddress + '</div><div style="font-size:11px; margin-top:4px;">' + o.order_code + ' • ' + new Date(o.created_at).toLocaleString() + '</div></div>' +
+  el.innerHTML = '<div style="text-align:center; border-bottom:1px dashed #000; padding-bottom:6px; margin-bottom:6px;"><div style="font-size:16px; font-weight:700;">' + state.settings.shopName + '</div><div style="font-size:11px;">' + state.settings.shopAddress + '</div><div style="font-size:11px; margin-top:4px;">' + o.order_code + ' • ' + formatOrderDateDisplay(o.created_at) + '</div></div>' +
     '<table style="width:100%; font-size:12px; border-collapse:collapse;">' + items.map(i => '<tr><td>' + i.name + (i.size ? ' (' + i.size + ')' : '') + ' x' + i.qty + '</td><td style="text-align:right;">' + fmtUsd(i.unit_price * i.qty) + '</td></tr>').join('') + '</table>' +
     '<div style="border-top:1px dashed #000; margin-top:6px; padding-top:6px; font-size:12px;"><div style="display:flex; justify-content:space-between; font-weight:700;"><span>ត្រូវបង់:</span><span>' + fmtUsd(o.total_usd) + '</span></div><div style="display:flex; justify-content:space-between;"><span>ប្រាក់រៀល:</span><span>' + Number(o.total_khr || 0).toLocaleString() + ' ៛</span></div></div>';
   window.print();
@@ -523,15 +614,93 @@ async function pushOrderToBackend(order, action) {
   } catch (e) { return false; }
 }
 
+function fetchOrdersViaJsonp(url, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const cbName = '__sakJsonpOrders_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+    const script = document.createElement('script');
+    let done = false;
+
+    function cleanup() {
+      if (script.parentNode) script.parentNode.removeChild(script);
+      try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+    }
+
+    const timer = setTimeout(() => {
+      if (done) return;
+      done = true;
+      cleanup();
+      reject(new Error('Timeout (ពិនិត្យ Code.gs មាន doGet/callback ហើយ Deploy Web app: Anyone ហើយឬនៅ)'));
+    }, timeoutMs || 10000);
+
+    window[cbName] = function(payload) {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      cleanup();
+      resolve(payload);
+    };
+
+    script.onerror = function() {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      cleanup();
+      reject(new Error('Script load error (ពិនិត្យ Web App URL / Deployment)'));
+    };
+
+    const sep = url.indexOf('?') > -1 ? '&' : '?';
+    script.src = url + sep + 'action=get_orders&callback=' + encodeURIComponent(cbName) + '&_t=' + Date.now();
+    document.body.appendChild(script);
+  });
+}
+
 async function pullOrdersFromBackend(showToast) {
-  const list = Array.isArray(state.orders) ? state.orders : [];
-  saveState();
-  renderOrders();
-  renderReports();
-  if (showToast) {
-    alert('✅ បានធ្វើបច្ចុប្បន្នភាពប្រវត្តិលក់រួចរាល់ (' + list.length + ' វិក្កយបត្រ)។ ការលក់ថ្មីកំពុងផ្ញើទៅ Google Sheet និង Telegram ដោយស្វ័យប្រវត្តិ។');
+  const apiUrl = getApiUrl();
+  if (!apiUrl) {
+    renderOrders();
+    renderReports();
+    if (showToast) alert('❌ មិនមាន Apps Script URL ទេ!');
+    return false;
   }
-  return true;
+
+  try {
+    const data = await fetchOrdersViaJsonp(apiUrl, 10000);
+    if (data && data.ok && Array.isArray(data.orders)) {
+      const prevList = Array.isArray(state.orders) ? state.orders : [];
+      const prevMap = new Map(prevList.map(o => [String(o.order_code || o.id), o]));
+      state.orders = data.orders.map(rawOrder => {
+        const norm = normalizeOrderRecord(rawOrder);
+        const prev = prevMap.get(String(norm.order_code || norm.id));
+        const items = extractOrderItems(norm).length ? extractOrderItems(norm) : (prev ? extractOrderItems(prev) : []);
+        return normalizeOrderRecord({ ...prev, ...norm, items, synced: true });
+      }).filter(Boolean);
+      saveState();
+      renderOrders();
+      renderReports();
+      if (showToast) {
+        alert('✅ Sync ប្រវត្តិលក់ជោគជ័យ! ទាញបាន ' + state.orders.length + ' វិក្កយបត្រពី Google Sheet។');
+      }
+      return true;
+    }
+
+    state.orders = (Array.isArray(state.orders) ? state.orders : []).map(normalizeOrderRecord).filter(Boolean);
+    saveState();
+    renderOrders();
+    renderReports();
+    if (showToast) {
+      alert('ℹ️ មិនមានទិន្នន័យថ្មីពី Sheet ទេ (' + (data && data.error ? data.error : '0 វិក្កយបត្រ') + ')។ កំពុងបង្ហាញទិន្នន័យក្នុងម៉ាស៊ីន ' + state.orders.length + ' វិក្កយបត្រ។');
+    }
+    return false;
+  } catch (err) {
+    state.orders = (Array.isArray(state.orders) ? state.orders : []).map(normalizeOrderRecord).filter(Boolean);
+    saveState();
+    renderOrders();
+    renderReports();
+    if (showToast) {
+      alert('❌ មិនអាចទាញទិន្នន័យពី Apps Script បានទេ៖ ' + err.message + '\n(កំពុងបង្ហាញទិន្នន័យក្នុងម៉ាស៊ីន ' + state.orders.length + ' វិក្កយបត្រ)');
+    }
+    return false;
+  }
 }
 
 function buildDailyTelegramReport(dateStr) {
@@ -617,8 +786,19 @@ function updateSyncIndicator() {
 function renderOrders() {
   const tbody = document.getElementById('ordersTable');
   if (!tbody) return;
-  const rows = state.orders || [];
-  tbody.innerHTML = rows.map(o => '<tr><td><strong>' + o.order_code + '</strong></td><td>' + new Date(o.created_at).toLocaleString() + '</td><td>' + extractOrderItems(o).map(i => i.name + ' x' + i.qty).join(', ') + '</td><td>' + (o.discount > 0 ? '-' + fmtUsd(o.discount) : '-') + '</td><td><strong>' + fmtUsd(o.total_usd) + '</strong></td><td>' + o.payment_method + '</td><td>✅</td><td><button class="btn btn-danger btn-sm" onclick="deleteOrder(\'' + o.id + '\')">លុប</button></td></tr>').join('') || '<tr><td colspan="8" style="text-align:center; color:var(--muted);">មិនទាន់មានប្រវត្តិលក់ទេ</td></tr>';
+  const rows = (state.orders || []).map(normalizeOrderRecord).filter(Boolean);
+  tbody.innerHTML = rows.map(o =>
+    '<tr>' +
+      '<td><strong>' + o.order_code + '</strong></td>' +
+      '<td>' + formatOrderDateDisplay(o.created_at) + '</td>' +
+      '<td>' + formatOrderItemsText(o) + '</td>' +
+      '<td>' + (o.discount > 0 ? '-' + fmtUsd(o.discount) : '-') + '</td>' +
+      '<td><strong>' + fmtUsd(o.total_usd) + '</strong></td>' +
+      '<td>' + o.payment_method + '</td>' +
+      '<td>✅</td>' +
+      '<td><button class="btn btn-danger btn-sm" onclick="deleteOrder(\'' + o.id + '\')">លុប</button></td>' +
+    '</tr>'
+  ).join('') || '<tr><td colspan="8" style="text-align:center; color:var(--muted);">មិនទាន់មានប្រវត្តិលក់ទេ</td></tr>';
 }
 
 function resizeImage(file, maxSize, cb) {
@@ -726,7 +906,7 @@ function initReportFilters() {
 function renderReports() {
   const mode = document.getElementById('repMode')?.value || 'daily';
   const dVal = document.getElementById('repDate')?.value || '', mVal = document.getElementById('repMonth')?.value || '', yVal = document.getElementById('repYear')?.value || '';
-  const filtered = state.orders.filter(o => { const dt = toLocalDateStr(o.created_at); return mode === 'daily' ? dt === dVal : (mode === 'monthly' ? dt.startsWith(mVal) : dt.startsWith(yVal)); });
+  const filtered = (state.orders || []).map(normalizeOrderRecord).filter(o => { if (!o) return false; const dt = toLocalDateStr(o.created_at); return mode === 'daily' ? dt === dVal : (mode === 'monthly' ? dt.startsWith(mVal) : dt.startsWith(yVal)); });
   const rev = filtered.reduce((s, o) => s + Number(o.total_usd || 0), 0);
   const disc = filtered.reduce((s, o) => s + Number(o.discount || 0), 0);
   const cost = filtered.reduce((s, o) => s + extractOrderItems(o).reduce((is, i) => is + Number(i.unit_cost || 0) * Number(i.qty || 1), 0), 0);
@@ -847,4 +1027,5 @@ hideSensitiveConnectionFields();
 bindSalesSyncButton();
 setInterval(bindSalesSyncButton, 1000);
 setInterval(hideSensitiveConnectionFields, 1000);
+pullOrdersFromBackend(false);
 setInterval(checkAutoTelegramSchedule, 30000);
