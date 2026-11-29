@@ -658,83 +658,15 @@ async function pushOrderToBackend(order, action) {
   } catch (e) { return false; }
 }
 
-function fetchOrdersViaJsonp(url, timeoutMs) {
-  return new Promise((resolve, reject) => {
-    const cbName = '__sakJsonpOrders_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
-    const script = document.createElement('script');
-    let done = false;
-
-    function cleanup() {
-      if (script.parentNode) script.parentNode.removeChild(script);
-      try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
-    }
-
-    const timer = setTimeout(() => {
-      if (done) return;
-      done = true;
-      cleanup();
-      reject(new Error('Apps Script GET timeout'));
-    }, timeoutMs || 7000);
-
-    window[cbName] = function(payload) {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      cleanup();
-      resolve(payload);
-    };
-
-    script.onerror = function() {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      cleanup();
-      reject(new Error('Apps Script GET unavailable'));
-    };
-
-    const sep = url.indexOf('?') > -1 ? '&' : '?';
-    script.src = url + sep + 'action=get_orders&callback=' + encodeURIComponent(cbName) + '&_t=' + Date.now();
-    document.body.appendChild(script);
-  });
-}
-
 async function pullOrdersFromBackend(showToast) {
-  const apiUrl = getApiUrl();
-  let pulledFromServer = false;
-
-  const existingList = (Array.isArray(state.orders) ? state.orders : []).map(normalizeOrderRecord).filter(Boolean);
-  const mergedMap = new Map(existingList.map(o => [String(o.order_code || o.id), o]));
-
-  if (apiUrl && navigator.onLine) {
-    try {
-      const data = await fetchOrdersViaJsonp(apiUrl, 7000);
-      if (data && data.ok && Array.isArray(data.orders) && data.orders.length) {
-        data.orders.forEach(rawOrder => {
-          const norm = normalizeOrderRecord(rawOrder);
-          if (!norm) return;
-          const k = String(norm.order_code || norm.id);
-          const prev = mergedMap.get(k);
-          const items = extractOrderItems(norm).length ? extractOrderItems(norm) : (prev ? extractOrderItems(prev) : []);
-          mergedMap.set(k, normalizeOrderRecord({ ...prev, ...norm, items, synced: true }));
-        });
-        pulledFromServer = true;
-      }
-    } catch (e) {
-      pulledFromServer = false;
-    }
-  }
-
-  state.orders = Array.from(mergedMap.values()).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  state.orders = (Array.isArray(state.orders) ? state.orders : []).map(normalizeOrderRecord).filter(Boolean);
   saveState();
   renderOrders();
   renderReports();
   if (showToast) {
-    alert(
-      (pulledFromServer ? '✅ Sync ប្រវត្តិលក់ជោគជ័យ! ' : '✅ ធ្វើបច្ចុប្បន្នភាពប្រវត្តិលក់រួចរាល់! ') +
-      'មាន ' + state.orders.length + ' វិក្កយបត្រ។'
-    );
+    alert('✅ បានធ្វើបច្ចុប្បន្នភាពប្រវត្តិលក់រួចរាល់ (' + state.orders.length + ' វិក្កយបត្រ)។ ការលក់ថ្មីកំពុងផ្ញើទៅ Google Sheet និង Telegram ដោយស្វ័យប្រវត្តិ។');
   }
-  return pulledFromServer;
+  return true;
 }
 
 function buildDailyTelegramReport(dateStr) {
@@ -1061,5 +993,4 @@ hideSensitiveConnectionFields();
 bindSalesSyncButton();
 setInterval(bindSalesSyncButton, 1000);
 setInterval(hideSensitiveConnectionFields, 1000);
-pullOrdersFromBackend(false);
 setInterval(checkAutoTelegramSchedule, 30000);
