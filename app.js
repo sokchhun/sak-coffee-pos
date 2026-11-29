@@ -2,7 +2,7 @@ const FIXED_API_URL = 'https://script.google.com/macros/s/AKfycbyKb-JDPQ-UPZJncj
 const FIXED_TG_TOKEN = '9253616991:AAH8Prmu9IPnbxBfUhkYhdidGJbO2MCi1QA';
 const FIXED_TG_CHAT_ID = '5756631103';
 const FIXED_TG_TIME = '18:00';
-const STORAGE_KEY = 'sak_coffee_pos_v41_jsonp_final_v1';
+const STORAGE_KEY = 'sak_coffee_pos_v41_tg_once_daily_v1';
 
 const DEFAULT_DATA = {
   settings: {
@@ -85,6 +85,8 @@ const DEFAULT_DATA = {
   heldOrders: []
 };
 
+let isSendingTelegramNow = false;
+
 function enforceLockedKeys(obj) {
   const s = (obj && obj.settings) || {};
   obj.settings = {
@@ -94,7 +96,8 @@ function enforceLockedKeys(obj) {
     apiKey: '',
     tgToken: FIXED_TG_TOKEN,
     tgChatId: FIXED_TG_CHAT_ID,
-    tgReportTime: String(s.tgReportTime || '').trim() || FIXED_TG_TIME
+    tgReportTime: String(s.tgReportTime || '').trim() || FIXED_TG_TIME,
+    tgLastSentDate: String(s.tgLastSentDate || '').trim()
   };
   return obj;
 }
@@ -243,7 +246,8 @@ function switchView(name, btn) {
   if (name === 'menu') { renderCategories(); renderMenuTable(); }
   if (name === 'reports') renderReports();
   if (name === 'settings') renderSettings();
-  wireActionButtonsNow();
+  bindSalesSyncButton();
+  hideSensitiveConnectionFields();
 }
 
 function populateCategorySelect(prevValOverride) {
@@ -519,71 +523,74 @@ async function pushOrderToBackend(order, action) {
   } catch (e) { return false; }
 }
 
-function pullOrdersFromBackend(showToast) {
-  return new Promise(resolve => {
-    const url = getApiUrl();
-    if (!url) {
-      if (showToast) alert('❌ មិនមាន Web App URL ទេ!');
-      resolve(false);
-      return;
+function fetchOrdersViaJsonp(url, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const cbName = '__sakJsonpOrders_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+    const script = document.createElement('script');
+    let done = false;
+
+    function cleanup() {
+      if (script.parentNode) script.parentNode.removeChild(script);
+      try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
     }
 
-    const cbName = '__sakOrdersCb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
-    const scriptEl = document.createElement('script');
-    let settled = false;
-
-    const cleanup = () => {
-      if (scriptEl && scriptEl.parentNode) {
-        scriptEl.parentNode.removeChild(scriptEl);
-      }
-      try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
-    };
-
     const timer = setTimeout(() => {
-      if (settled) return;
-      settled = true;
+      if (done) return;
+      done = true;
       cleanup();
-      if (showToast) alert('❌ ទាញទិន្នន័យយឺតពេក ឬ URL Apps Script មិនត្រូវគ្នា (ពិនិត្យ Deployment / Anyone)។');
-      resolve(false);
-    }, 12000);
+      reject(new Error('Timeout (ពិនិត្យថា Code.gs បាន Deploy ជា New deployment / Anyone ហើយឬនៅ)'));
+    }, timeoutMs || 12000);
 
-    window[cbName] = function(data) {
-      if (settled) return;
-      settled = true;
+    window[cbName] = function(payload) {
+      if (done) return;
+      done = true;
       clearTimeout(timer);
       cleanup();
-
-      if (data && data.ok && Array.isArray(data.orders)) {
-        const existingByCode = new Map((state.orders || []).map(o => [String(o.order_code || o.id), o]));
-        state.orders = data.orders.map(o => {
-          const prev = existingByCode.get(String(o.order_code || o.id));
-          const items = extractOrderItems(o).length ? extractOrderItems(o) : (prev ? extractOrderItems(prev) : []);
-          return { ...prev, ...o, items, synced: true };
-        });
-        saveState();
-        renderOrders();
-        renderReports();
-        if (showToast) alert('✅ Sync ជោគជ័យ! ទាញបាន ' + state.orders.length + ' វិក្កយបត្រពី sak_coffee_database-v2។');
-        resolve(true);
-      } else {
-        if (showToast) alert('❌ Apps Script ឆ្លើយតបថា៖ ' + (data && data.error ? data.error : 'មិនទទួលបាន orders'));
-        resolve(false);
-      }
+      resolve(payload);
     };
 
-    scriptEl.onerror = function() {
-      if (settled) return;
-      settled = true;
+    script.onerror = function() {
+      if (done) return;
+      done = true;
       clearTimeout(timer);
       cleanup();
-      if (showToast) alert('❌ មិនអាចផ្ទុក Script ពី Apps Script បានទេ (ពិនិត្យ Web App URL / Deploy)។');
-      resolve(false);
+      reject(new Error('Script load error (ពិនិត្យ Web App URL ឬ Access: Anyone)'));
     };
 
-    const sep = url.includes('?') ? '&' : '?';
-    scriptEl.src = url + sep + 'action=get_orders&callback=' + encodeURIComponent(cbName) + '&t=' + Date.now();
-    document.body.appendChild(scriptEl);
+    const sep = url.indexOf('?') > -1 ? '&' : '?';
+    script.src = url + sep + 'action=get_orders&callback=' + encodeURIComponent(cbName) + '&_t=' + Date.now();
+    document.body.appendChild(script);
   });
+}
+
+async function pullOrdersFromBackend(showToast) {
+  const apiUrl = getApiUrl();
+  if (!apiUrl) {
+    if (showToast) alert('❌ មិនមាន Apps Script URL ទេ!');
+    return false;
+  }
+  try {
+    const data = await fetchOrdersViaJsonp(apiUrl, 12000);
+    if (data && data.ok && Array.isArray(data.orders)) {
+      const prevList = Array.isArray(state.orders) ? state.orders : [];
+      const prevMap = new Map(prevList.map(o => [String(o.order_code || o.id), o]));
+      state.orders = data.orders.map(o => {
+        const prev = prevMap.get(String(o.order_code || o.id));
+        const items = extractOrderItems(o).length ? extractOrderItems(o) : (prev ? extractOrderItems(prev) : []);
+        return { ...prev, ...o, items, synced: true };
+      });
+      saveState();
+      renderOrders();
+      renderReports();
+      if (showToast) alert('✅ Sync ប្រវត្តិលក់ជោគជ័យ! ទាញបាន ' + state.orders.length + ' វិក្កយបត្រពី sak_coffee_database-v2។');
+      return true;
+    }
+    if (showToast) alert('❌ Apps Script ឆ្លើយតបថា៖ ' + (data && data.error ? data.error : 'មិនមានទិន្នន័យ orders'));
+    return false;
+  } catch (err) {
+    if (showToast) alert('❌ មិនអាចទាញប្រវត្តិលក់បានទេ៖ ' + err.message);
+    return false;
+  }
 }
 
 function buildDailyTelegramReport(dateStr) {
@@ -598,30 +605,67 @@ function buildDailyTelegramReport(dateStr) {
   return '☕ របាយការណ៍លក់ប្រចាំថ្ងៃ — ' + state.settings.shopName + '\n📅 ' + targetDate + '\n🧾 វិក្កយបត្រ៖ ' + filtered.length + '\n💵 ចំណូល៖ ' + fmtUsd(rev) + ' (' + fmtKhr(rev) + ')\n🏷️ បញ្ចុះតម្លៃ៖ ' + fmtUsd(disc) + '\n📈 ចំណេញប៉ាន់ស្មាន៖ ' + fmtUsd(rev - cost) + '\n\n🥤 មុខទំនិញលក់បាន៖\n' + itemLines;
 }
 
+function hasSentTelegramToday(dateStr) {
+  const lockKey = 'sak_tg_sent_lock_' + dateStr;
+  if (localStorage.getItem(lockKey) === '1') return true;
+  if (state && state.settings && state.settings.tgLastSentDate === dateStr) return true;
+  return false;
+}
+
+function markTelegramSentToday(dateStr) {
+  const lockKey = 'sak_tg_sent_lock_' + dateStr;
+  localStorage.setItem(lockKey, '1');
+  if (state && state.settings) {
+    state.settings.tgLastSentDate = dateStr;
+    saveState();
+  }
+}
+
 async function sendTelegramReport(silent) {
+  if (isSendingTelegramNow) return false;
   const { token, chatId } = getTelegramConfig();
-  if (!token || !chatId) { if (!silent) alert('សូមពិនិត្យ Telegram Bot Token និង Chat ID!'); return false; }
+  if (!token || !chatId) {
+    if (!silent) alert('សូមពិនិត្យ Telegram Bot Token និង Chat ID!');
+    return false;
+  }
   const todayStr = toLocalDateStr(new Date());
+  if (silent && hasSentTelegramToday(todayStr)) {
+    return false;
+  }
+  isSendingTelegramNow = true;
   try {
     const res = await fetch('https://api.telegram.org/bot' + encodeURIComponent(token) + '/sendMessage', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ chat_id: chatId, text: buildDailyTelegramReport(todayStr) })
     });
     const data = await res.json();
-    if (data && data.ok) { state.settings.tgLastSentDate = todayStr; saveState(); if (!silent) alert('✅ បានផ្ញើរបាយការណ៍ទៅ Telegram រួចរាល់!'); return true; }
+    if (data && data.ok) {
+      markTelegramSentToday(todayStr);
+      if (!silent) alert('✅ បានផ្ញើរបាយការណ៍ទៅ Telegram រួចរាល់ (១ ដង/ថ្ងៃ)!');
+      return true;
+    }
     if (!silent) alert('❌ Telegram Error: ' + (data?.description || ''));
-  } catch (e) { if (!silent) alert('❌ Error: ' + e.message); }
+  } catch (e) {
+    if (!silent) alert('❌ Error: ' + e.message);
+  } finally {
+    isSendingTelegramNow = false;
+  }
   return false;
 }
 
 function checkAutoTelegramSchedule() {
-  if (!navigator.onLine) return;
+  if (!navigator.onLine || isSendingTelegramNow) return;
   const { token, chatId, reportTime } = getTelegramConfig();
   if (!token || !chatId || !reportTime) return;
-  const now = new Date(), todayStr = toLocalDateStr(now);
-  if (state.settings.tgLastSentDate === todayStr) return;
+  const now = new Date();
+  const todayStr = toLocalDateStr(now);
+  if (hasSentTelegramToday(todayStr)) return;
   const curHHMM = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
-  if (curHHMM >= reportTime) sendTelegramReport(true);
+  if (curHHMM === reportTime) {
+    markTelegramSentToday(todayStr);
+    sendTelegramReport(true);
+  }
 }
 
 function updateSyncIndicator() {
@@ -691,7 +735,7 @@ async function reloadDefaultMenu41() {
 async function toggleStock(id) { const p = state.products.find(x => String(x.id) === String(id)); if (p) { p.is_available = p.is_available === false ? true : false; saveState(); renderMenuTable(); renderProducts(); await syncCatalogToBackend(false); } }
 async function deleteProduct(id) { if (!verifyAdminPin('លុបម៉ឺនុយ')) return; state.products = state.products.filter(x => String(x.id) !== String(id)); saveState(); renderMenuTable(); renderProducts(); await syncCatalogToBackend(false); }
 
-function wireActionButtonsNow() {
+function bindSalesSyncButton() {
   document.querySelectorAll('button').forEach(btn => {
     const txt = (btn.textContent || '').replace(/\s+/g, ' ').trim();
     if (txt.includes('Sync ម៉ឺនុយទៅ Sheets')) {
@@ -699,13 +743,25 @@ function wireActionButtonsNow() {
       btn.disabled = false;
       btn.style.opacity = '1';
       btn.style.pointerEvents = 'auto';
-      btn.onclick = e => { e.preventDefault(); e.stopPropagation(); syncCatalogToBackend(true); };
+      btn.onclick = function(ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation();
+        syncCatalogToBackend(true);
+        return false;
+      };
     } else if (txt.includes('Sync ជាមួយ Google Sheets') || txt.includes('ទាញទិន្នន័យថ្មី') || txt.includes('ទាញទិន្នន័យពី Google Sheets')) {
       btn.removeAttribute('onclick');
       btn.disabled = false;
       btn.style.opacity = '1';
       btn.style.pointerEvents = 'auto';
-      btn.onclick = e => { e.preventDefault(); e.stopPropagation(); pullOrdersFromBackend(true); };
+      btn.onclick = function(ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation();
+        pullOrdersFromBackend(true);
+        return false;
+      };
     }
   });
 }
@@ -717,7 +773,7 @@ function renderMenuTable() {
     const cat = state.categories.find(c => String(c.id) === String(p.category_id))?.name || '-';
     return '<tr><td><img src="' + (p.image_url || 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=300&q=80') + '" style="width:42px;height:42px;border-radius:8px;object-fit:cover;"></td><td><strong>' + p.name + '</strong></td><td>' + cat + '</td><td>' + fmtUsd(p.price_usd) + '</td><td>' + fmtUsd(p.cost_usd) + '</td><td><button type="button" class="btn btn-sm ' + (p.is_available===false?'btn-light':'btn-success') + '" onclick="toggleStock(\'' + p.id + '\')">' + (p.is_available===false?'អស់ស្តុក':'មានលក់') + '</button></td><td><button type="button" class="btn btn-light btn-sm" onclick="editProduct(\'' + p.id + '\')">កែ</button> <button type="button" class="btn btn-danger btn-sm" onclick="deleteProduct(\'' + p.id + '\')">លុប</button></td></tr>';
   }).join('');
-  wireActionButtonsNow();
+  bindSalesSyncButton();
 }
 
 function initReportFilters() {
@@ -744,24 +800,52 @@ function renderReports() {
   document.getElementById('kpiDisc').textContent = fmtUsd(disc);
 }
 
+function hideSensitiveConnectionFields() {
+  const targetIds = ['setApiUrl', 'setWebAppUrl', 'setApiKey', 'setTgToken', 'setTgChatId'];
+  targetIds.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const fieldBox = el.closest('.field') || el.closest('div') || el;
+    fieldBox.style.display = 'none';
+  });
+
+  document.querySelectorAll('#view-settings label, #view-settings .field, #view-settings div').forEach(node => {
+    if (node.children && node.children.length > 2) return;
+    const t = (node.textContent || '').replace(/\s+/g, ' ').trim();
+    if (
+      t.startsWith('Google Apps Script Web App URL') ||
+      t.startsWith('Telegram Bot Token') ||
+      t.startsWith('Telegram Chat ID') ||
+      t.startsWith('លេខសម្ងាត់ភ្ជាប់ API')
+    ) {
+      const box = node.closest('.field') || node;
+      if (box && box.id !== 'view-settings' && !box.classList.contains('form-grid') && !box.classList.contains('card')) {
+        box.style.display = 'none';
+      }
+    }
+  });
+}
+
 function ensureTelegramSettingsUI() {
   const setView = document.getElementById('view-settings');
-  if (!setView || document.getElementById('setTgToken')) return;
-  const grid = setView.querySelector('.card .form-grid');
-  if (grid) {
-    grid.insertAdjacentHTML('beforeend',
-      '<div class="field"><label>Telegram Bot Token</label><input id="setTgToken" value="' + FIXED_TG_TOKEN + '"></div>' +
-      '<div class="field"><label>Telegram Chat ID</label><input id="setTgChatId" value="' + FIXED_TG_CHAT_ID + '"></div>' +
-      '<div class="field"><label>ម៉ោងផ្ញើរបាយការណ៍ Telegram (កែបាន)</label><input id="setTgReportTime" type="time" value="' + FIXED_TG_TIME + '"></div>'
-    );
+  if (!setView) return;
+  if (!document.getElementById('setTgReportTime')) {
+    const grid = setView.querySelector('.card .form-grid');
+    if (grid) {
+      grid.insertAdjacentHTML('beforeend',
+        '<div class="field"><label>ម៉ោងផ្ញើរបាយការណ៍ Telegram (កែបាន)</label><input id="setTgReportTime" type="time" value="' + FIXED_TG_TIME + '"></div>'
+      );
+    }
   }
   const btnBar = setView.querySelector('.card div[style*="margin-top:12px"]');
-  if (btnBar) {
+  if (btnBar && !btnBar.dataset.tgBound) {
+    btnBar.dataset.tgBound = '1';
     btnBar.insertAdjacentHTML('beforeend',
       '<button type="button" class="btn btn-primary" onclick="sendTelegramReport(false)">📨 ផ្ញើរបាយការណ៍ Telegram ឥឡូវ</button>' +
       '<button type="button" class="btn btn-light" onclick="reloadDefaultMenu41()">🔄 ផ្ទុកម៉ឺនុយ ៤១ មុខ & Sync Sheet</button>'
     );
   }
+  hideSensitiveConnectionFields();
 }
 
 function renderSettings() {
@@ -772,11 +856,8 @@ function renderSettings() {
   document.getElementById('setRate').value = state.settings.exchangeRate;
   document.getElementById('setLoginPin').value = state.settings.loginPin || '';
   document.getElementById('setAdminPin').value = state.settings.adminPin || '';
-  const apiInp = document.getElementById('setApiUrl') || document.getElementById('setWebAppUrl');
-  if (apiInp) apiInp.value = FIXED_API_URL;
-  if (document.getElementById('setTgToken')) document.getElementById('setTgToken').value = cfg.token;
-  if (document.getElementById('setTgChatId')) document.getElementById('setTgChatId').value = cfg.chatId;
   if (document.getElementById('setTgReportTime')) document.getElementById('setTgReportTime').value = cfg.reportTime;
+  hideSensitiveConnectionFields();
 }
 
 function saveSettings() {
@@ -823,7 +904,9 @@ initReportFilters();
 updateSyncIndicator();
 renderHeldOrders();
 ensureTelegramSettingsUI();
-wireActionButtonsNow();
-setInterval(wireActionButtonsNow, 1500);
+hideSensitiveConnectionFields();
+bindSalesSyncButton();
+setInterval(bindSalesSyncButton, 1000);
+setInterval(hideSensitiveConnectionFields, 1000);
 pullOrdersFromBackend(false);
 setInterval(checkAutoTelegramSchedule, 30000);
