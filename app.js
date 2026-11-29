@@ -1,4 +1,4 @@
-const FIXED_API_URL = 'https://script.google.com/macros/s/AKfycbyKb-JDPQ-UPZJncjuMaRFsvNrm4sfSXf_cXKbjgl9XVAv6euVMz-U1ZIUjNDk-rwJC/exec';
+const FIXED_API_URL = 'https://script.google.com/macros/s/AKfycbwxEzEpqvZs7qXRvX49v0qcNSfNWMZEBZnSw5HiTwG9ozsFV7x8w6W53qu-zmXHAhHUCA/exec';
 const FIXED_TG_TOKEN = '9253616991:AAH8Prmu9IPnbxBfUhkYhdidGJbO2MCi1QA';
 const FIXED_TG_CHAT_ID = '5756631103';
 const FIXED_TG_TIME = '18:00';
