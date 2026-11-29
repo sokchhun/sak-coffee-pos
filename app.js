@@ -2,7 +2,7 @@ const FIXED_API_URL = 'https://script.google.com/macros/s/AKfycbwxEzEpqvZs7qXRvX
 const FIXED_TG_TOKEN = '9253616991:AAH8Prmu9IPnbxBfUhkYhdidGJbO2MCi1QA';
 const FIXED_TG_CHAT_ID = '5756631103';
 const FIXED_TG_TIME = '18:00';
-const STORAGE_KEY = 'sak_coffee_pos_v41_today_exact_name_v1';
+const STORAGE_KEY = 'sak_coffee_pos_v41_accurate_v1';
 
 const DEFAULT_DATA = {
   settings: {
@@ -179,30 +179,24 @@ function normalizeOrderRecord(o) {
   const rate = Number((state && state.settings && state.settings.exchangeRate) || o.exchange_rate || 4100);
   let items = [];
   if (Array.isArray(o.items) && o.items.length) {
-    items = o.items.map(it => {
-      const cleaned = cleanItemName(it.name || it.product_name);
-      return {
-        ...it,
-        name: cleaned || String(it.name || it.product_name || '').trim(),
-        qty: Number(it.qty || 1),
-        unit_price: Number(it.unit_price ?? it.unit_price_usd ?? 0),
-        unit_cost: Number(it.unit_cost ?? it.unit_cost_usd ?? 0)
-      };
-    });
+    items = o.items.map(it => ({
+      ...it,
+      name: cleanItemName(it.name || it.product_name),
+      qty: Number(it.qty || 1),
+      unit_price: Number(it.unit_price ?? it.unit_price_usd ?? 0),
+      unit_cost: Number(it.unit_cost ?? it.unit_cost_usd ?? 0)
+    }));
   } else if (typeof o.items_json === 'string' && o.items_json.trim().startsWith('[')) {
     try {
       const parsed = JSON.parse(o.items_json);
       if (Array.isArray(parsed) && parsed.length) {
-        items = parsed.map(it => {
-          const cleaned = cleanItemName(it.name || it.product_name);
-          return {
-            ...it,
-            name: cleaned || String(it.name || it.product_name || '').trim(),
-            qty: Number(it.qty || 1),
-            unit_price: Number(it.unit_price ?? it.unit_price_usd ?? 0),
-            unit_cost: Number(it.unit_cost ?? it.unit_cost_usd ?? 0)
-          };
-        });
+        items = parsed.map(it => ({
+          ...it,
+          name: cleanItemName(it.name || it.product_name),
+          qty: Number(it.qty || 1),
+          unit_price: Number(it.unit_price ?? it.unit_price_usd ?? 0),
+          unit_cost: Number(it.unit_cost ?? it.unit_cost_usd ?? 0)
+        }));
       }
     } catch (e) {}
   }
@@ -225,7 +219,7 @@ function normalizeOrderRecord(o) {
   }
 
   const summaryStr = cleanItemName(o.items_summary) ||
-    (items.length ? items.map(i => i.name + (i.size ? ' (' + i.size + ')' : '') + ' x' + i.qty).join(', ') : '');
+    (items.length ? items.filter(i => i.name).map(i => i.name + (i.size ? ' (' + i.size + ')' : '') + ' x' + i.qty).join(', ') : '');
 
   const dtObj = parseOrderDateSafe(o.created_at);
   return {
@@ -374,11 +368,7 @@ function formatOrderItemsText(o) {
   if (o && cleanItemName(o.items_summary)) {
     return cleanItemName(o.items_summary);
   }
-  if (o && Number(o.total_usd || 0) > 0) {
-    const matched = (state.products || []).find(p => Math.abs(Number(p.price_usd || 0) - Number(o.total_usd || 0)) < 0.03);
-    if (matched) return matched.name + ' x1';
-  }
-  return '-';
+  return 'មិនមានឈ្មោះ';
 }
 
 function sanitizeItemsForPayload(items) {
