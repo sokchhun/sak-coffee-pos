@@ -169,8 +169,9 @@ function formatOrderDateDisplay(val) {
 
 function cleanItemName(rawName) {
   const nm = String(rawName || '').trim();
-  if (!nm) return 'ទំនិញ';
-  return nm.replace(/^ទំនិញបញ្ចូលដោយដៃ\s*\([^)]*\)\s*$/i, '').trim() || nm;
+  if (!nm) return '';
+  if (/^ទំនិញបញ្ចូលដោយដៃ\s*\(/i.test(nm) || /^ទំនិញ\s*\(/i.test(nm)) return '';
+  return nm;
 }
 
 function normalizeOrderRecord(o) {
@@ -178,24 +179,30 @@ function normalizeOrderRecord(o) {
   const rate = Number((state && state.settings && state.settings.exchangeRate) || o.exchange_rate || 4100);
   let items = [];
   if (Array.isArray(o.items) && o.items.length) {
-    items = o.items.map(it => ({
-      ...it,
-      name: cleanItemName(it.name || it.product_name),
-      qty: Number(it.qty || 1),
-      unit_price: Number(it.unit_price ?? it.unit_price_usd ?? 0),
-      unit_cost: Number(it.unit_cost ?? it.unit_cost_usd ?? 0)
-    }));
+    items = o.items.map(it => {
+      const cleaned = cleanItemName(it.name || it.product_name);
+      return {
+        ...it,
+        name: cleaned || String(it.name || it.product_name || '').trim(),
+        qty: Number(it.qty || 1),
+        unit_price: Number(it.unit_price ?? it.unit_price_usd ?? 0),
+        unit_cost: Number(it.unit_cost ?? it.unit_cost_usd ?? 0)
+      };
+    });
   } else if (typeof o.items_json === 'string' && o.items_json.trim().startsWith('[')) {
     try {
       const parsed = JSON.parse(o.items_json);
       if (Array.isArray(parsed) && parsed.length) {
-        items = parsed.map(it => ({
-          ...it,
-          name: cleanItemName(it.name || it.product_name),
-          qty: Number(it.qty || 1),
-          unit_price: Number(it.unit_price ?? it.unit_price_usd ?? 0),
-          unit_cost: Number(it.unit_cost ?? it.unit_cost_usd ?? 0)
-        }));
+        items = parsed.map(it => {
+          const cleaned = cleanItemName(it.name || it.product_name);
+          return {
+            ...it,
+            name: cleaned || String(it.name || it.product_name || '').trim(),
+            qty: Number(it.qty || 1),
+            unit_price: Number(it.unit_price ?? it.unit_price_usd ?? 0),
+            unit_cost: Number(it.unit_cost ?? it.unit_cost_usd ?? 0)
+          };
+        });
       }
     } catch (e) {}
   }
@@ -258,8 +265,8 @@ function collectTodayOrdersFromLocalStorage() {
           if (toLocalDateStr(norm.created_at) !== todayStr) return;
           const key = String(norm.order_code || norm.id);
           const prev = mergedMap.get(key);
-          const currHasRealName = extractOrderItems(norm).some(x => x.name && !String(x.name).startsWith('ទំនិញ'));
-          const prevHasRealName = prev && extractOrderItems(prev).some(x => x.name && !String(x.name).startsWith('ទំនិញ'));
+          const currHasRealName = extractOrderItems(norm).some(x => cleanItemName(x.name));
+          const prevHasRealName = prev && extractOrderItems(prev).some(x => cleanItemName(x.name));
           if (!prev || (currHasRealName && !prevHasRealName) || (extractOrderItems(norm).length > extractOrderItems(prev).length)) {
             mergedMap.set(key, norm);
           }
@@ -275,13 +282,16 @@ function loadInitialState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     const parsed = raw ? JSON.parse(raw) : {};
-    const currentOrders = Array.isArray(parsed.orders) ? parsed.orders.map(normalizeOrderRecord).filter(Boolean) : [];
+    const todayStr = toLocalDateStr(new Date());
+    const currentOrders = Array.isArray(parsed.orders)
+      ? parsed.orders.map(normalizeOrderRecord).filter(o => o && toLocalDateStr(o.created_at) === todayStr)
+      : [];
     const byKey = new Map();
     [...currentOrders, ...recoveredTodayOrders].forEach(o => {
       const k = String(o.order_code || o.id);
       const ex = byKey.get(k);
-      const oNamed = extractOrderItems(o).some(x => x.name && !String(x.name).startsWith('ទំនិញ'));
-      const exNamed = ex && extractOrderItems(ex).some(x => x.name && !String(x.name).startsWith('ទំនិញ'));
+      const oNamed = extractOrderItems(o).some(x => cleanItemName(x.name));
+      const exNamed = ex && extractOrderItems(ex).some(x => cleanItemName(x.name));
       if (!ex || (oNamed && !exNamed) || (extractOrderItems(o).length > extractOrderItems(ex).length)) {
         byKey.set(k, o);
       }
@@ -352,10 +362,18 @@ function extractOrderItems(o) {
 function formatOrderItemsText(o) {
   const arr = extractOrderItems(o);
   if (arr.length) {
-    return arr.map(i => cleanItemName(i.name || i.product_name) + (i.size ? ' (' + i.size + ')' : '') + ' x' + (i.qty || 1)).join(', ');
+    const parts = arr
+      .map(i => {
+        const nm = cleanItemName(i.name || i.product_name);
+        if (!nm) return '';
+        return nm + (i.size ? ' (' + i.size + ')' : '') + ' x' + (i.qty || 1);
+      })
+      .filter(Boolean);
+    if (parts.length) return parts.join(', ');
   }
   if (o && String(o.items_summary || '').trim()) {
-    return String(o.items_summary).trim();
+    const cleanedSummary = cleanItemName(o.items_summary);
+    if (cleanedSummary) return cleanedSummary;
   }
   return '-';
 }
@@ -364,7 +382,7 @@ function sanitizeItemsForPayload(items) {
   if (!Array.isArray(items)) return [];
   return items.map(item => ({
     product_id: item.product_id || '',
-    name: cleanItemName(item.name || item.product_name),
+    name: String(item.name || item.product_name || '').trim(),
     qty: Number(item.qty || 1),
     unit_price: Number(item.unit_price ?? item.unit_price_usd ?? 0),
     unit_cost: Number(item.unit_cost ?? item.unit_cost_usd ?? 0),
@@ -711,7 +729,7 @@ function buildDailyTelegramReport(dateStr) {
   const disc = filtered.reduce((s, o) => s + Number(o.discount || 0), 0);
   const cost = filtered.reduce((s, o) => s + extractOrderItems(o).reduce((is, i) => is + Number(i.unit_cost || 0) * Number(i.qty || 1), 0), 0);
   const byItem = {};
-  filtered.forEach(o => extractOrderItems(o).forEach(i => { const nm = cleanItemName(i.name || i.product_name); byItem[nm] = (byItem[nm] || 0) + Number(i.qty || 1); }));
+  filtered.forEach(o => extractOrderItems(o).forEach(i => { const nm = cleanItemName(i.name || i.product_name); if (nm) byItem[nm] = (byItem[nm] || 0) + Number(i.qty || 1); }));
   const itemLines = Object.entries(byItem).sort((a, b) => b[1] - a[1]).map(([n, q]) => '• ' + n + ' x' + q).join('\n') || '• មិនទាន់មានការលក់ទេ';
   return '☕ របាយការណ៍លក់ប្រចាំថ្ងៃ — ' + state.settings.shopName + '\n📅 ' + targetDate + '\n🧾 វិក្កយបត្រ៖ ' + filtered.length + '\n💵 ចំណូល៖ ' + fmtUsd(rev) + ' (' + fmtKhr(rev) + ')\n🏷️ បញ្ចុះតម្លៃ៖ ' + fmtUsd(disc) + '\n📈 ចំណេញប៉ាន់ស្មាន៖ ' + fmtUsd(rev - cost) + '\n\n🥤 មុខទំនិញលក់បាន៖\n' + itemLines;
 }
