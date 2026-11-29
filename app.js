@@ -234,15 +234,15 @@ function normalizeOrderRecord(o) {
   };
 }
 
-function collectLegacyOrdersFromLocalStorage() {
+function collectAllOrdersFromLocalStorage() {
   const mergedMap = new Map();
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (!k || !k.startsWith('sak_coffee_pos')) continue;
+      if (!k || k.startsWith('sak_tg_sent_lock_')) continue;
       try {
         const raw = localStorage.getItem(k);
-        if (!raw) continue;
+        if (!raw || !raw.startsWith('{')) continue;
         const obj = JSON.parse(raw);
         const arr = obj && Array.isArray(obj.orders) ? obj.orders : [];
         arr.forEach(item => {
@@ -250,7 +250,9 @@ function collectLegacyOrdersFromLocalStorage() {
           if (!norm) return;
           const key = String(norm.order_code || norm.id);
           const prev = mergedMap.get(key);
-          if (!prev || (extractOrderItems(norm).length > extractOrderItems(prev).length)) {
+          const currHasNamedItem = extractOrderItems(norm).some(x => x.name && !String(x.name).startsWith('ទំនិញ ('));
+          const prevHasNamedItem = prev && extractOrderItems(prev).some(x => x.name && !String(x.name).startsWith('ទំនិញ ('));
+          if (!prev || (currHasNamedItem && !prevHasNamedItem) || (extractOrderItems(norm).length > extractOrderItems(prev).length)) {
             mergedMap.set(key, norm);
           }
         });
@@ -261,24 +263,18 @@ function collectLegacyOrdersFromLocalStorage() {
 }
 
 function loadInitialState() {
-  const recoveredOrders = collectLegacyOrdersFromLocalStorage();
+  const recoveredOrders = collectAllOrdersFromLocalStorage();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      const base = enforceLockedKeys({
-        ...JSON.parse(JSON.stringify(DEFAULT_DATA)),
-        orders: recoveredOrders
-      });
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(base));
-      return base;
-    }
-    const parsed = JSON.parse(raw);
+    const parsed = raw ? JSON.parse(raw) : {};
     const currentOrders = Array.isArray(parsed.orders) ? parsed.orders.map(normalizeOrderRecord).filter(Boolean) : [];
     const byKey = new Map();
     [...currentOrders, ...recoveredOrders].forEach(o => {
       const k = String(o.order_code || o.id);
       const ex = byKey.get(k);
-      if (!ex || (extractOrderItems(o).length > extractOrderItems(ex).length)) {
+      const oNamed = extractOrderItems(o).some(x => x.name && !String(x.name).startsWith('ទំនិញ ('));
+      const exNamed = ex && extractOrderItems(ex).some(x => x.name && !String(x.name).startsWith('ទំនិញ ('));
+      if (!ex || (oNamed && !exNamed) || (extractOrderItems(o).length > extractOrderItems(ex).length)) {
         byKey.set(k, o);
       }
     });
@@ -358,7 +354,7 @@ function formatOrderItemsText(o) {
     const matchProd = (state.products || []).find(p => Math.abs(Number(p.price_usd || 0) - Number(o.total_usd || 0)) < 0.03);
     if (matchProd) return matchProd.name + ' x1';
     const approxKhr = Math.round(Number(o.total_usd || 0) * rate);
-    return 'ទំនិញ (' + approxKhr.toLocaleString('en-US') + ' ៛) x1';
+    return 'ទំនិញបញ្ចូលដោយដៃ (' + approxKhr.toLocaleString('en-US') + ' ៛) x1';
   }
   return '-';
 }
@@ -683,12 +679,22 @@ async function pushOrderToBackend(order, action) {
 }
 
 async function pullOrdersFromBackend(showToast) {
-  state.orders = (Array.isArray(state.orders) ? state.orders : []).map(normalizeOrderRecord).filter(Boolean);
+  const recovered = collectAllOrdersFromLocalStorage();
+  const current = (Array.isArray(state.orders) ? state.orders : []).map(normalizeOrderRecord).filter(Boolean);
+  const byKey = new Map();
+  [...current, ...recovered].forEach(o => {
+    const k = String(o.order_code || o.id);
+    const ex = byKey.get(k);
+    if (!ex || (extractOrderItems(o).length > extractOrderItems(ex).length)) {
+      byKey.set(k, o);
+    }
+  });
+  state.orders = Array.from(byKey.values()).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   saveState();
   renderOrders();
   renderReports();
   if (showToast) {
-    alert('✅ បានធ្វើបច្ចុប្បន្នភាពប្រវត្តិលក់រួចរាល់ (' + state.orders.length + ' វិក្កយបត្រ)។ ការលក់ថ្មីកំពុងផ្ញើទៅ Google Sheet និង Telegram ដោយស្វ័យប្រវត្តិ។');
+    alert('✅ បានធ្វើបច្ចុប្បន្នភាពប្រវត្តិលក់រួចរាល់! មាន ' + state.orders.length + ' វិក្កយបត្រ។');
   }
   return true;
 }
