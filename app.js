@@ -1002,6 +1002,40 @@ function resetProductForm() {
   populateCategorySelect();
 }
 
+async function reloadDefaultMenu41() {
+  if (!verifyAdminPin('ផ្ទុកម៉ឺនុយ ៤១ មុខឡើងវិញ')) return;
+  if (!confirm('ផ្ទុកម៉ឺនុយ ៤១ មុខថ្មីជំនួសម៉ឺនុយបច្ចុប្បន្ន និង Sync ទៅ Google Sheets?')) return;
+  state.categories = JSON.parse(JSON.stringify(DEFAULT_DATA.categories));
+  state.products = JSON.parse(JSON.stringify(DEFAULT_DATA.products));
+  catalogDirty = true;
+  saveState();
+  renderCategories();
+  renderProducts();
+  renderMenuTable();
+  const synced = await syncCatalogToBackend(false);
+  alert('✅ បានផ្ទុកម៉ឺនុយ ៤១ មុខរួចរាល់!' + (synced ? ' និងបាន Sync ទៅ Google Sheets។' : ' (រង់ចាំ Sync ទៅ Google Sheets)។'));
+}
+
+function ensureReloadMenuButton() {
+  const menuSection = document.getElementById('view-menu');
+  if (!menuSection || document.getElementById('btnReloadMenu41')) return;
+  const titles = menuSection.querySelectorAll('.card-title');
+  const listTitle = titles[1] || titles[0];
+  if (!listTitle) return;
+  const btn = document.createElement('button');
+  btn.id = 'btnReloadMenu41';
+  btn.type = 'button';
+  btn.className = 'btn btn-light btn-sm';
+  btn.style.background = '#fef3c7';
+  btn.style.color = '#92400e';
+  btn.style.border = '1px solid #f59e0b';
+  btn.textContent = '🔄 ផ្ទុកម៉ឺនុយ ៤១ មុខឡើងវិញ';
+  btn.onclick = reloadDefaultMenu41;
+  const btnGroup = listTitle.querySelector('div');
+  if (btnGroup) btnGroup.appendChild(btn);
+  else listTitle.appendChild(btn);
+}
+
 async function toggleStock(id) {
   if (!verifyAdminPin('ប្តូរស្ថានភាពស្តុកម៉ឺនុយ')) return;
   const p = state.products.find(x => String(x.id) === String(id));
@@ -1023,6 +1057,7 @@ async function deleteProduct(id) {
 }
 
 function renderMenuTable() {
+  ensureReloadMenuButton();
   populateCategorySelect();
   const tbody = document.getElementById('menuTable');
   if (!tbody) return;
@@ -1421,6 +1456,7 @@ renderCart();
 initReportFilters();
 updateSyncIndicator();
 renderHeldOrders();
+ensureReloadMenuButton();
 
 window.addEventListener('online', async () => { await syncPendingOrders(); await pullFromBackend(true); });
 window.addEventListener('load', async () => { if (navigator.onLine) { await syncPendingOrders(); await pullFromBackend(true); } });
