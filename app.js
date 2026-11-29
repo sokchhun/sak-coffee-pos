@@ -2,7 +2,7 @@ const FIXED_API_URL = 'https://script.google.com/macros/s/AKfycbwxEzEpqvZs7qXRvX
 const FIXED_TG_TOKEN = '9253616991:AAH8Prmu9IPnbxBfUhkYhdidGJbO2MCi1QA';
 const FIXED_TG_CHAT_ID = '5756631103';
 const FIXED_TG_TIME = '18:00';
-const STORAGE_KEY = 'sak_coffee_pos_v41_custom_name_fix_v1';
+const STORAGE_KEY = 'sak_coffee_pos_v41_display_fix_v1';
 
 const DEFAULT_DATA = {
   settings: {
@@ -172,25 +172,11 @@ function normalizeOrderRecord(o) {
   const rate = Number((state && state.settings && state.settings.exchangeRate) || o.exchange_rate || 4100);
   let items = [];
   if (Array.isArray(o.items) && o.items.length) {
-    items = o.items.map(it => ({
-      ...it,
-      name: String(it.name || it.product_name || 'ទំនិញបញ្ចូលដោយដៃ').trim() || 'ទំនិញបញ្ចូលដោយដៃ',
-      qty: Number(it.qty || 1),
-      unit_price: Number(it.unit_price ?? it.unit_price_usd ?? 0),
-      unit_cost: Number(it.unit_cost ?? it.unit_cost_usd ?? 0)
-    }));
+    items = o.items;
   } else if (typeof o.items_json === 'string' && o.items_json.trim().startsWith('[')) {
     try {
       const parsed = JSON.parse(o.items_json);
-      if (Array.isArray(parsed) && parsed.length) {
-        items = parsed.map(it => ({
-          ...it,
-          name: String(it.name || it.product_name || 'ទំនិញបញ្ចូលដោយដៃ').trim() || 'ទំនិញបញ្ចូលដោយដៃ',
-          qty: Number(it.qty || 1),
-          unit_price: Number(it.unit_price ?? it.unit_price_usd ?? 0),
-          unit_cost: Number(it.unit_cost ?? it.unit_cost_usd ?? 0)
-        }));
-      }
+      if (Array.isArray(parsed)) items = parsed;
     } catch (e) {}
   }
 
@@ -211,9 +197,6 @@ function normalizeOrderRecord(o) {
     paymentMethod = 'Cash';
   }
 
-  const summaryStr = String(o.items_summary || '').trim() ||
-    (items.length ? items.map(i => i.name + (i.size ? ' (' + i.size + ')' : '') + ' x' + i.qty).join(', ') : '');
-
   const dtObj = parseOrderDateSafe(o.created_at);
   return {
     ...o,
@@ -228,21 +211,20 @@ function normalizeOrderRecord(o) {
     payment_method: paymentMethod,
     order_type: String(o.order_type || 'Takeaway'),
     items: items,
-    items_json: items.length ? JSON.stringify(items) : (typeof o.items_json === 'string' ? o.items_json : '[]'),
-    items_summary: summaryStr,
+    items_summary: String(o.items_summary || ''),
     synced: true
   };
 }
 
-function collectAllOrdersFromLocalStorage() {
+function collectLegacyOrdersFromLocalStorage() {
   const mergedMap = new Map();
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (!k || k.startsWith('sak_tg_sent_lock_')) continue;
+      if (!k || !k.startsWith('sak_coffee_pos')) continue;
       try {
         const raw = localStorage.getItem(k);
-        if (!raw || !raw.startsWith('{')) continue;
+        if (!raw) continue;
         const obj = JSON.parse(raw);
         const arr = obj && Array.isArray(obj.orders) ? obj.orders : [];
         arr.forEach(item => {
@@ -250,9 +232,7 @@ function collectAllOrdersFromLocalStorage() {
           if (!norm) return;
           const key = String(norm.order_code || norm.id);
           const prev = mergedMap.get(key);
-          const currHasNamedItem = extractOrderItems(norm).some(x => x.name && !String(x.name).startsWith('ទំនិញ ('));
-          const prevHasNamedItem = prev && extractOrderItems(prev).some(x => x.name && !String(x.name).startsWith('ទំនិញ ('));
-          if (!prev || (currHasNamedItem && !prevHasNamedItem) || (extractOrderItems(norm).length > extractOrderItems(prev).length)) {
+          if (!prev || (extractOrderItems(norm).length > extractOrderItems(prev).length)) {
             mergedMap.set(key, norm);
           }
         });
@@ -263,18 +243,24 @@ function collectAllOrdersFromLocalStorage() {
 }
 
 function loadInitialState() {
-  const recoveredOrders = collectAllOrdersFromLocalStorage();
+  const recoveredOrders = collectLegacyOrdersFromLocalStorage();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : {};
+    if (!raw) {
+      const base = enforceLockedKeys({
+        ...JSON.parse(JSON.stringify(DEFAULT_DATA)),
+        orders: recoveredOrders
+      });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(base));
+      return base;
+    }
+    const parsed = JSON.parse(raw);
     const currentOrders = Array.isArray(parsed.orders) ? parsed.orders.map(normalizeOrderRecord).filter(Boolean) : [];
     const byKey = new Map();
     [...currentOrders, ...recoveredOrders].forEach(o => {
       const k = String(o.order_code || o.id);
       const ex = byKey.get(k);
-      const oNamed = extractOrderItems(o).some(x => x.name && !String(x.name).startsWith('ទំនិញ ('));
-      const exNamed = ex && extractOrderItems(ex).some(x => x.name && !String(x.name).startsWith('ទំនិញ ('));
-      if (!ex || (oNamed && !exNamed) || (extractOrderItems(o).length > extractOrderItems(ex).length)) {
+      if (!ex || (extractOrderItems(o).length > extractOrderItems(ex).length)) {
         byKey.set(k, o);
       }
     });
@@ -344,17 +330,15 @@ function extractOrderItems(o) {
 function formatOrderItemsText(o) {
   const arr = extractOrderItems(o);
   if (arr.length) {
-    return arr.map(i => (i.name || i.product_name || 'ទំនិញបញ្ចូលដោយដៃ') + (i.size ? ' (' + i.size + ')' : '') + ' x' + (i.qty || 1)).join(', ');
+    return arr.map(i => (i.name || 'ទំនិញ') + (i.size ? ' (' + i.size + ')' : '') + ' x' + (i.qty || 1)).join(', ');
   }
-  if (o && String(o.items_summary || '').trim()) {
-    return String(o.items_summary).trim();
-  }
+  if (o && o.items_summary) return String(o.items_summary);
   if (o && Number(o.total_usd || 0) > 0) {
     const rate = Number(state.settings.exchangeRate || 4100);
     const matchProd = (state.products || []).find(p => Math.abs(Number(p.price_usd || 0) - Number(o.total_usd || 0)) < 0.03);
     if (matchProd) return matchProd.name + ' x1';
     const approxKhr = Math.round(Number(o.total_usd || 0) * rate);
-    return 'ទំនិញបញ្ចូលដោយដៃ (' + approxKhr.toLocaleString('en-US') + ' ៛) x1';
+    return 'ភេសជ្ជៈ (' + approxKhr.toLocaleString('en-US') + ' ៛) x1';
   }
   return '-';
 }
@@ -363,7 +347,7 @@ function sanitizeItemsForPayload(items) {
   if (!Array.isArray(items)) return [];
   return items.map(item => ({
     product_id: item.product_id || '',
-    name: String(item.name || item.product_name || 'ទំនិញបញ្ចូលដោយដៃ').trim() || 'ទំនិញបញ្ចូលដោយដៃ',
+    name: String(item.name || item.product_name || '').trim(),
     qty: Number(item.qty || 1),
     unit_price: Number(item.unit_price ?? item.unit_price_usd ?? 0),
     unit_cost: Number(item.unit_cost ?? item.unit_cost_usd ?? 0),
@@ -461,10 +445,10 @@ function addToCart(prodId) {
   let itemName = p.name;
   let priceUsd = Number(p.price_usd || 0);
   if (p.manual_input === 'name_and_price') {
-    const customName = prompt('បញ្ចូលឈ្មោះទំនិញ៖', '');
-    if (customName === null) return;
-    itemName = customName.trim() || 'ទំនិញបញ្ចូលដោយដៃ';
-    const customRiel = prompt('បញ្ចូលតម្លៃសម្រាប់ ' + itemName + ' (រៀល ៛ ឬ USD $):', '5000');
+    const customName = prompt('បញ្ចូលឈ្មោះអាហារសម្រន់៖', 'អាហារសម្រន់');
+    if (customName === null || !customName.trim()) return;
+    itemName = customName.trim();
+    const customRiel = prompt('បញ្ចូលតម្លៃ (រៀល ៛ ឬ USD $):', '5000');
     if (customRiel === null) return;
     const rawNum = Number(String(customRiel).replace(/[^0-9.]/g, ''));
     if (!rawNum || rawNum <= 0) return alert('សូមបញ្ចូលតម្លៃត្រឹមត្រូវ!');
@@ -610,15 +594,13 @@ async function completeOrder(doPrint) {
   const t = calcTotals(), now = new Date();
   const code = 'SC-' + now.toISOString().slice(2,10).replace(/-/g,'') + '-' + String(now.getTime()).slice(-4);
   const itemsCopy = sanitizeItemsForPayload(cart);
-  const itemsSummary = itemsCopy.map(i => i.name + (i.size ? ' (' + i.size + ')' : '') + ' x' + i.qty).join(', ');
   const order = normalizeOrderRecord({
     id: Date.now(), order_code: code, subtotal: Number(t.subtotal.toFixed(2)),
     discount_name: t.discountName, discount: Number(t.discount.toFixed(2)),
     total_usd: Number(t.total.toFixed(2)), exchange_rate: Number(state.settings.exchangeRate || 4100),
     total_khr: Math.round(t.total * Number(state.settings.exchangeRate || 4100)),
     payment_method: selectedPay, order_type: document.getElementById('orderTypeSelect')?.value || 'Takeaway',
-    created_at: now.toISOString(), synced: true, items: itemsCopy,
-    items_json: JSON.stringify(itemsCopy), items_summary: itemsSummary
+    created_at: now.toISOString(), synced: true, items: itemsCopy, items_json: JSON.stringify(itemsCopy)
   });
   state.orders.unshift(order); saveState(); closeCheckout(); clearCart();
   if (doPrint) printReceipt(order);
@@ -662,7 +644,6 @@ async function pushOrderToBackend(order, action) {
   const url = getApiUrl();
   if (!url || !navigator.onLine) return false;
   try {
-    const itemsSanitized = sanitizeItemsForPayload(extractOrderItems(order));
     await fetch(url, {
       method: 'POST',
       mode: 'no-cors',
@@ -670,8 +651,7 @@ async function pushOrderToBackend(order, action) {
       body: JSON.stringify({
         action: action || 'create',
         ...order,
-        items: itemsSanitized,
-        items_summary: itemsSanitized.map(i => i.name + (i.size ? ' (' + i.size + ')' : '') + ' x' + i.qty).join(', ')
+        items: sanitizeItemsForPayload(extractOrderItems(order))
       })
     });
     return true;
@@ -679,22 +659,37 @@ async function pushOrderToBackend(order, action) {
 }
 
 async function pullOrdersFromBackend(showToast) {
-  const recovered = collectAllOrdersFromLocalStorage();
-  const current = (Array.isArray(state.orders) ? state.orders : []).map(normalizeOrderRecord).filter(Boolean);
-  const byKey = new Map();
-  [...current, ...recovered].forEach(o => {
-    const k = String(o.order_code || o.id);
-    const ex = byKey.get(k);
-    if (!ex || (extractOrderItems(o).length > extractOrderItems(ex).length)) {
-      byKey.set(k, o);
-    }
-  });
-  state.orders = Array.from(byKey.values()).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  const apiUrl = getApiUrl();
+  const existingList = (Array.isArray(state.orders) ? state.orders : []).map(normalizeOrderRecord).filter(Boolean);
+  const mergedMap = new Map(existingList.map(o => [String(o.order_code || o.id), o]));
+  let syncedCount = 0;
+
+  if (apiUrl && navigator.onLine) {
+    try {
+      const sep = apiUrl.includes('?') ? '&' : '?';
+      const res = await fetch(apiUrl + sep + 'action=get_orders&t=' + Date.now(), { cache: 'no-store' });
+      const rawTxt = await res.text();
+      const parsed = JSON.parse(rawTxt);
+      if (parsed && parsed.ok && Array.isArray(parsed.orders)) {
+        parsed.orders.forEach(rawOrder => {
+          const norm = normalizeOrderRecord(rawOrder);
+          if (!norm) return;
+          const k = String(norm.order_code || norm.id);
+          const prev = mergedMap.get(k);
+          const items = extractOrderItems(norm).length ? extractOrderItems(norm) : (prev ? extractOrderItems(prev) : []);
+          mergedMap.set(k, normalizeOrderRecord({ ...prev, ...norm, items, synced: true }));
+          syncedCount++;
+        });
+      }
+    } catch (e) {}
+  }
+
+  state.orders = Array.from(mergedMap.values()).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   saveState();
   renderOrders();
   renderReports();
   if (showToast) {
-    alert('✅ បានធ្វើបច្ចុប្បន្នភាពប្រវត្តិលក់រួចរាល់! មាន ' + state.orders.length + ' វិក្កយបត្រ។');
+    alert('✅ បានធ្វើបច្ចុប្បន្នភាពប្រវត្តិលក់រួចរាល់! មាន ' + state.orders.length + ' វិក្កយបត្រ' + (syncedCount ? ' (ទាញពី Sheet ' + syncedCount + ')' : '') + '។');
   }
   return true;
 }
@@ -706,7 +701,7 @@ function buildDailyTelegramReport(dateStr) {
   const disc = filtered.reduce((s, o) => s + Number(o.discount || 0), 0);
   const cost = filtered.reduce((s, o) => s + extractOrderItems(o).reduce((is, i) => is + Number(i.unit_cost || 0) * Number(i.qty || 1), 0), 0);
   const byItem = {};
-  filtered.forEach(o => extractOrderItems(o).forEach(i => { const nm = i.name || i.product_name || 'ទំនិញបញ្ចូលដោយដៃ'; byItem[nm] = (byItem[nm] || 0) + Number(i.qty || 1); }));
+  filtered.forEach(o => extractOrderItems(o).forEach(i => { byItem[i.name || 'Item'] = (byItem[i.name || 'Item'] || 0) + Number(i.qty || 1); }));
   const itemLines = Object.entries(byItem).sort((a, b) => b[1] - a[1]).map(([n, q]) => '• ' + n + ' x' + q).join('\n') || '• មិនទាន់មានការលក់ទេ';
   return '☕ របាយការណ៍លក់ប្រចាំថ្ងៃ — ' + state.settings.shopName + '\n📅 ' + targetDate + '\n🧾 វិក្កយបត្រ៖ ' + filtered.length + '\n💵 ចំណូល៖ ' + fmtUsd(rev) + ' (' + fmtKhr(rev) + ')\n🏷️ បញ្ចុះតម្លៃ៖ ' + fmtUsd(disc) + '\n📈 ចំណេញប៉ាន់ស្មាន៖ ' + fmtUsd(rev - cost) + '\n\n🥤 មុខទំនិញលក់បាន៖\n' + itemLines;
 }
@@ -1023,4 +1018,5 @@ hideSensitiveConnectionFields();
 bindSalesSyncButton();
 setInterval(bindSalesSyncButton, 1000);
 setInterval(hideSensitiveConnectionFields, 1000);
+pullOrdersFromBackend(false);
 setInterval(checkAutoTelegramSchedule, 30000);
