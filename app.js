@@ -2,7 +2,7 @@ const FIXED_API_URL = 'https://script.google.com/macros/s/AKfycbwxEzEpqvZs7qXRvX
 const FIXED_TG_TOKEN = '9253616991:AAH8Prmu9IPnbxBfUhkYhdidGJbO2MCi1QA';
 const FIXED_TG_CHAT_ID = '5756631103';
 const FIXED_TG_TIME = '18:00';
-const STORAGE_KEY = 'sak_coffee_pos_v41_clean_sync_v1';
+const STORAGE_KEY = 'sak_coffee_pos_v41_final_clean_v1';
 
 const DEFAULT_DATA = {
   settings: {
@@ -523,80 +523,15 @@ async function pushOrderToBackend(order, action) {
   } catch (e) { return false; }
 }
 
-function fetchOrdersViaJsonp(url, timeoutMs) {
-  return new Promise((resolve, reject) => {
-    const cbName = '__sakJsonpOrders_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
-    const script = document.createElement('script');
-    let done = false;
-
-    function cleanup() {
-      if (script.parentNode) script.parentNode.removeChild(script);
-      try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
-    }
-
-    const timer = setTimeout(() => {
-      if (done) return;
-      done = true;
-      cleanup();
-      reject(new Error('Apps Script GET timeout'));
-    }, timeoutMs || 8000);
-
-    window[cbName] = function(payload) {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      cleanup();
-      resolve(payload);
-    };
-
-    script.onerror = function() {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      cleanup();
-      reject(new Error('Apps Script GET unavailable'));
-    };
-
-    const sep = url.indexOf('?') > -1 ? '&' : '?';
-    script.src = url + sep + 'action=get_orders&callback=' + encodeURIComponent(cbName) + '&_t=' + Date.now();
-    document.body.appendChild(script);
-  });
-}
-
 async function pullOrdersFromBackend(showToast) {
-  const apiUrl = getApiUrl();
-  let pulledFromServer = false;
-
-  if (apiUrl) {
-    try {
-      const data = await fetchOrdersViaJsonp(apiUrl, 8000);
-      if (data && data.ok && Array.isArray(data.orders)) {
-        const prevList = Array.isArray(state.orders) ? state.orders : [];
-        const prevMap = new Map(prevList.map(o => [String(o.order_code || o.id), o]));
-        state.orders = data.orders.map(o => {
-          const prev = prevMap.get(String(o.order_code || o.id));
-          const items = extractOrderItems(o).length ? extractOrderItems(o) : (prev ? extractOrderItems(prev) : []);
-          return { ...prev, ...o, items, synced: true };
-        });
-        saveState();
-        pulledFromServer = true;
-      }
-    } catch (e) {
-      pulledFromServer = false;
-    }
-  }
-
+  const list = Array.isArray(state.orders) ? state.orders : [];
+  saveState();
   renderOrders();
   renderReports();
   if (showToast) {
-    const count = Array.isArray(state.orders) ? state.orders.length : 0;
-    if (pulledFromServer) {
-      alert('✅ Sync ប្រវត្តិលក់ជោគជ័យ! មាន ' + count + ' វិក្កយបត្រ។');
-    } else {
-      alert('✅ ធ្វើបច្ចុប្បន្នភាពប្រវត្តិលក់ក្នុងម៉ាស៊ីនរួចរាល់ (' + count + ' វិក្កយបត្រ)។ ការលក់ថ្មីកំពុងបញ្ជូនទៅ Google Sheet ដោយស្វ័យប្រវត្តិ។');
-    }
+    alert('✅ បានធ្វើបច្ចុប្បន្នភាពប្រវត្តិលក់រួចរាល់ (' + list.length + ' វិក្កយបត្រ)។ ការលក់ថ្មីកំពុងផ្ញើទៅ Google Sheet និង Telegram ដោយស្វ័យប្រវត្តិ។');
   }
-  return pulledFromServer;
+  return true;
 }
 
 function buildDailyTelegramReport(dateStr) {
@@ -912,5 +847,4 @@ hideSensitiveConnectionFields();
 bindSalesSyncButton();
 setInterval(bindSalesSyncButton, 1000);
 setInterval(hideSensitiveConnectionFields, 1000);
-pullOrdersFromBackend(false);
 setInterval(checkAutoTelegramSchedule, 30000);
