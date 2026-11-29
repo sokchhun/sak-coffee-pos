@@ -4,7 +4,7 @@ const STORAGE_KEY = 'sak_coffee_pos_legacy_v1';
 const DEFAULT_DATA = {
   settings: {
     shopName: 'ស័ក្តិ កាហ្វេ (Sak Coffee)',
-    shopAddress: 'ព្រែកលៀប ភ្នំពេញ | Tel: 012 796 756',
+    shopAddress: 'ព្រែកលៀប ភ្នំពេញ | Tel: 098 97 92 06 / 099 97 92 06',
     exchangeRate: 4100,
     apiUrl: FIXED_API_URL,
     khqrImage: '',
@@ -13,20 +13,19 @@ const DEFAULT_DATA = {
     apiKey: ''
   },
   categories: [
-    { id: 1, name: 'កាហ្វេ (Coffee)', icon: '☕' },
-    { id: 2, name: 'តែ & តែបៃតង', icon: '🍵' },
-    { id: 3, name: 'ភេសជ្ជៈត្រជាក់/ផ្លែឈើ', icon: '🥤' },
-    { id: 4, name: 'នំ & អាហារសម្រន់', icon: '🥐' }
+    { id: 1, name: 'កាហ្វេ', icon: '☕' },
+    { id: 2, name: 'អាហារសម្រន់', icon: '🥐' },
+    { id: 3, name: 'ភេសជ្ជៈ', icon: '🥤' }
   ],
   products: [
     { id: 1, category_id: 1, name: 'Iced Americano', price_usd: 1.50, cost_usd: 0.45, icon: '☕', image_url: 'https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5?auto=format&fit=crop&w=300&q=80', has_sweet_ice: true, is_available: true },
     { id: 2, category_id: 1, name: 'Iced Latte', price_usd: 2.00, cost_usd: 0.70, icon: '🥛', image_url: 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=300&q=80', has_sweet_ice: true, is_available: true },
     { id: 3, category_id: 1, name: 'កាហ្វេទឹកដោះគោខាប់', price_usd: 1.75, cost_usd: 0.60, icon: '🧋', image_url: 'https://images.unsplash.com/photo-1572442388796-11668a67e53d?auto=format&fit=crop&w=300&q=80', has_sweet_ice: true, is_available: true },
     { id: 4, category_id: 1, name: 'កាហ្វេពងមាន់ (Egg Coffee)', price_usd: 2.50, cost_usd: 0.90, icon: '🥚', image_url: 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=300&q=80', has_sweet_ice: true, is_available: true },
-    { id: 5, category_id: 2, name: 'Matcha Latte', price_usd: 2.25, cost_usd: 0.85, icon: '🍵', image_url: 'https://images.unsplash.com/photo-1515823064-d6e0c04616a7?auto=format&fit=crop&w=300&q=80', has_sweet_ice: true, is_available: true },
-    { id: 6, category_id: 2, name: 'តែក្រូចឆ្មារ (Lemon Tea)', price_usd: 1.50, cost_usd: 0.40, icon: '🍋', image_url: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=300&q=80', has_sweet_ice: true, is_available: true },
+    { id: 5, category_id: 3, name: 'Matcha Latte', price_usd: 2.25, cost_usd: 0.85, icon: '🍵', image_url: 'https://images.unsplash.com/photo-1515823064-d6e0c04616a7?auto=format&fit=crop&w=300&q=80', has_sweet_ice: true, is_available: true },
+    { id: 6, category_id: 3, name: 'តែក្រូចឆ្មារ (Lemon Tea)', price_usd: 1.50, cost_usd: 0.40, icon: '🍋', image_url: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=300&q=80', has_sweet_ice: true, is_available: true },
     { id: 7, category_id: 3, name: 'Passion Soda', price_usd: 1.75, cost_usd: 0.50, icon: '🥤', image_url: 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=300&q=80', has_sweet_ice: true, is_available: true },
-    { id: 8, category_id: 4, name: 'Croissant ប័រ', price_usd: 1.75, cost_usd: 0.80, icon: '🥐', image_url: 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=300&q=80', has_sweet_ice: false, is_available: true }
+    { id: 8, category_id: 2, name: 'Croissant ប័រ', price_usd: 1.75, cost_usd: 0.80, icon: '🥐', image_url: 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=300&q=80', has_sweet_ice: false, is_available: true }
   ],
   discounts: [
     { id: 1, name: 'និស្សិត CADT (10%)', type: 'percent', value: 10 },
@@ -38,10 +37,10 @@ const DEFAULT_DATA = {
   deletedOrderIds: []
 };
 
-function injectSelectOptionStyles() {
-  if (document.getElementById('sakSelectFixStyle')) return;
+function injectResponsiveAndSelectStyles() {
+  if (document.getElementById('sakResponsiveFixStyle')) return;
   const st = document.createElement('style');
-  st.id = 'sakSelectFixStyle';
+  st.id = 'sakResponsiveFixStyle';
   st.textContent = `
     select, select option {
       background-color: #ffffff;
@@ -50,6 +49,14 @@ function injectSelectOptionStyles() {
     .view.active select {
       pointer-events: auto;
       opacity: 1;
+    }
+    @media (max-width: 768px) {
+      body { height: auto; min-height: 100vh; overflow-y: auto; }
+      .view.active { flex-direction: column; overflow: visible; }
+      .pos-left { width: 100%; max-width: 100%; min-width: 0; border-right: none; border-bottom: 2px solid var(--border); max-height: 55vh; }
+      .pos-right { overflow: visible; }
+      .page-wrap { padding: 10px; overflow: visible; }
+      table.tbl { display: block; overflow-x: auto; white-space: nowrap; }
     }
   `;
   document.head.appendChild(st);
@@ -193,7 +200,10 @@ function switchView(name, btn) {
     renderCategories();
     renderMenuTable();
   }
-  if (name === 'reports') renderReports();
+  if (name === 'reports') {
+    renderReports();
+    if (navigator.onLine) pullFromBackend(true);
+  }
   if (name === 'settings') renderSettings();
 }
 
@@ -255,11 +265,10 @@ function isDrinkProduct(p) {
   if (prod.has_sweet_ice === false || prod.has_sweet_ice === 0 || String(prod.has_sweet_ice).toUpperCase() === 'FALSE') return false;
   if (prod.has_sweet_ice === true || prod.has_sweet_ice === 1 || String(prod.has_sweet_ice).toUpperCase() === 'TRUE') return true;
   if (p.is_drink === false) return false;
-  const catId = Number(prod.category_id);
   const cat = (state.categories || []).find(c => String(c.id) === String(prod.category_id));
   const text = ((cat && cat.name ? cat.name : '') + ' ' + (prod.name || '')).toLowerCase();
-  const nonDrinkKeywords = ['នំ', 'អាហារ', 'សម្រន់', 'បាយ', 'គុយទាវ', 'សាំងវិច', 'ខេក', 'food', 'snack', 'cake', 'bread', 'croissant', 'sandwich'];
-  if (nonDrinkKeywords.some(kw => text.includes(kw)) || catId === 4) return false;
+  const nonDrinkKeywords = ['អាហារសម្រន់', 'នំ', 'អាហារ', 'សម្រន់', 'បាយ', 'គុយទាវ', 'សាំងវិច', 'ខេក', 'food', 'snack', 'cake', 'bread', 'croissant', 'sandwich'];
+  if (nonDrinkKeywords.some(kw => text.includes(kw))) return false;
   return true;
 }
 
@@ -673,15 +682,17 @@ async function pullFromBackend(silent) {
       return;
     }
     if (Array.isArray(data.categories) && data.categories.length) {
-      state.categories = data.categories.map((c, idx) => ({
+      const pulledCats = data.categories.map((c, idx) => ({
         id: (c.id !== undefined && c.id !== '') ? c.id : (idx + 1),
         name: String(c.name || '').trim(),
         icon: String(c.icon || '☕')
       })).filter(c => c.name);
+      if (pulledCats.length) state.categories = pulledCats;
     }
     if (Array.isArray(data.products) && data.products.length) {
       const defMap = new Map(DEFAULT_DATA.products.map(dp => [String(dp.id), dp.image_url]));
-      state.products = data.products.filter(p => p && p.name).map((p, idx) => {
+      const localImgMap = new Map((state.products || []).map(lp => [String(lp.id), lp.image_url]));
+      const pulledProds = data.products.filter(p => p && p.name).map((p, idx) => {
         const pid = (p.id !== undefined && p.id !== '') ? p.id : (1000 + idx);
         return {
           ...p,
@@ -691,11 +702,12 @@ async function pullFromBackend(silent) {
           price_usd: Number(p.price_usd || 0),
           cost_usd: Number(p.cost_usd || 0),
           icon: String(p.icon || '☕'),
-          image_url: p.image_url || defMap.get(String(pid)) || '',
+          image_url: p.image_url || localImgMap.get(String(pid)) || defMap.get(String(pid)) || '',
           has_sweet_ice: p.has_sweet_ice === undefined || p.has_sweet_ice === '' ? undefined : (p.has_sweet_ice !== false && p.has_sweet_ice !== 0 && String(p.has_sweet_ice).toUpperCase() !== 'FALSE'),
           is_available: p.is_available !== false && p.is_available !== 'FALSE'
         };
       });
+      if (pulledProds.length) state.products = pulledProds;
     }
     if (Array.isArray(data.discounts)) {
       state.discounts = data.discounts
@@ -856,6 +868,7 @@ async function saveProduct() {
   const sweetIceSel = document.getElementById('pHasSweetIce');
   const hasSweetIce = sweetIceSel ? (sweetIceSel.value !== '0') : true;
   const catVal = document.getElementById('pCat')?.value || (state.categories[0] ? state.categories[0].id : 1);
+  const imgVal = document.getElementById('pImgData').value || (existing ? existing.image_url : '');
   const obj = {
     id: existing ? existing.id : Date.now(),
     name: document.getElementById('pName').value.trim(),
@@ -863,16 +876,17 @@ async function saveProduct() {
     price_usd: Number(document.getElementById('pPrice').value || 0),
     cost_usd: Number(document.getElementById('pCost').value || 0),
     icon: document.getElementById('pIcon')?.value || '☕',
-    image_url: document.getElementById('pImgData').value,
+    image_url: imgVal,
     has_sweet_ice: hasSweetIce,
     is_available: existing ? (existing.is_available !== false) : true
   };
   if (!obj.name || obj.price_usd <= 0) return alert('សូមបញ្ចូលឈ្មោះ និងតម្លៃលក់!');
   const idx = existing ? state.products.findIndex(p => String(p.id) === String(existing.id)) : -1;
   if (idx > -1) state.products[idx] = obj; else state.products.push(obj);
+  catalogDirty = true;
   saveState(); resetProductForm(); renderMenuTable(); renderProducts();
   const synced = await syncCatalogToBackend(false);
-  alert((idx > -1 ? 'បានកែប្រែទំនិញរួចរាល់!' : 'បានបន្ថែមទំនិញថ្មីរួចរាល់!') + (synced ? ' (បាន Sync ទៅ Google Sheets)' : ' (រក្សាទុកក្នុងម៉ាស៊ីន)'));
+  alert((idx > -1 ? 'បានកែប្រែទំនិញរួចរាល់!' : 'បានបន្ថែមទំនិញថ្មីរួចរាល់!') + (synced ? ' (បាន Sync ទៅ Google Sheets)' : ' (រក្សាទុកក្នុងម៉ាស៊ីន នឹង Sync ស្វ័យប្រវត្តិ)'));
 }
 
 function editProduct(id) {
@@ -911,7 +925,7 @@ function resetProductForm() {
   const st = document.getElementById('imgPreviewStatus');
   if (st) st.textContent = '';
   const titleEl = document.getElementById('menuFormTitle');
-  if (titleEl) titleEl.textContent = '➕ បន្ថែមភេសជ្ជៈថ្មី';
+  if (titleEl) titleEl.textContent = '➕ បន្ថែមម៉ឺនុយថ្មី';
   populateCategorySelect();
 }
 
@@ -920,6 +934,7 @@ async function toggleStock(id) {
   const p = state.products.find(x => String(x.id) === String(id));
   if (p) {
     p.is_available = p.is_available === false ? true : false;
+    catalogDirty = true;
     saveState(); renderMenuTable(); renderProducts();
     await syncCatalogToBackend(false);
   }
@@ -929,6 +944,7 @@ async function deleteProduct(id) {
   if (!verifyAdminPin('លុបម៉ឺនុយ')) return;
   if (!confirm('លុបទំនិញនេះចេញពីម៉ឺនុយ និង Google Sheets?')) return;
   state.products = state.products.filter(x => String(x.id) !== String(id));
+  catalogDirty = true;
   saveState(); renderMenuTable(); renderProducts();
   await syncCatalogToBackend(false);
 }
@@ -1084,6 +1100,7 @@ async function addDiscount() {
   const value = Number(document.getElementById('dVal').value || 0);
   if (!name || value <= 0) return alert('សូមបញ្ចូលឈ្មោះ និងចំនួនបញ្ចុះតម្លៃ!');
   state.discounts.push({ id: Date.now(), name, type, value });
+  catalogDirty = true;
   saveState(); renderSettings(); renderDiscountOptions();
   document.getElementById('dName').value = ''; document.getElementById('dVal').value = '';
   await syncCatalogToBackend(false);
@@ -1093,6 +1110,7 @@ async function delDiscount(id) {
   if (!verifyAdminPin('លុបបញ្ចុះតម្លៃ')) return;
   if (!confirm('លុបប្រភេទបញ្ចុះតម្លៃនេះ?')) return;
   state.discounts = state.discounts.filter(d => String(d.id) !== String(id));
+  catalogDirty = true;
   saveState(); renderSettings(); renderDiscountOptions(); renderCart();
   await syncCatalogToBackend(false);
 }
@@ -1104,6 +1122,7 @@ async function addCategory() {
   if (!name) return alert('សូមបញ្ចូលឈ្មោះប្រភេទម៉ឺនុយ!');
   const newCat = { id: Date.now(), name, icon };
   state.categories.push(newCat);
+  catalogDirty = true;
   saveState(); renderCategories(); renderSettings();
   const pCat = document.getElementById('pCat');
   if (pCat) pCat.value = String(newCat.id);
@@ -1116,6 +1135,7 @@ async function delCategory(id) {
   if (state.products.some(p => String(p.category_id) === String(id))) return alert('មិនអាចលុបប្រភេទនេះបានទេ ព្រោះមានមុខទំនិញកំពុងប្រើប្រាស់វា!');
   if (!confirm('លុបប្រភេទម៉ឺនុយនេះ?')) return;
   state.categories = state.categories.filter(c => String(c.id) !== String(id));
+  catalogDirty = true;
   saveState(); renderCategories(); renderSettings();
   await syncCatalogToBackend(false);
 }
@@ -1319,7 +1339,7 @@ function lockPosSession() {
   showLoginModal();
 }
 
-injectSelectOptionStyles();
+injectResponsiveAndSelectStyles();
 showLoginModal();
 renderCategories();
 renderProducts();
