@@ -165,28 +165,69 @@ function formatOrderDateDisplay(val) {
   });
 }
 
+function collectSavedOrdersFromLocalStorage() {
+  const map = new Map();
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || k.startsWith('sak_tg_sent_lock_')) continue;
+      try {
+        const raw = localStorage.getItem(k);
+        if (!raw || !raw.startsWith('{')) continue;
+        const obj = JSON.parse(raw);
+        if (!obj || !Array.isArray(obj.orders)) continue;
+        obj.orders.forEach(o => {
+          if (!o || typeof o !== 'object') return;
+          const key = String(o.order_code || o.id || '');
+          if (!key) return;
+          const prev = map.get(key);
+          const hasItems = Array.isArray(o.items) && o.items.length > 0;
+          const prevHasItems = prev && Array.isArray(prev.items) && prev.items.length > 0;
+          if (!prev || (hasItems && !prevHasItems)) {
+            map.set(key, o);
+          }
+        });
+      } catch (e) {}
+    }
+  } catch (e) {}
+  return Array.from(map.values());
+}
+
 function loadInitialState() {
+  const recovered = collectSavedOrdersFromLocalStorage();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      const base = enforceLockedKeys(JSON.parse(JSON.stringify(DEFAULT_DATA)));
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(base));
-      return base;
-    }
-    const parsed = JSON.parse(raw);
+    const parsed = raw ? JSON.parse(raw) : {};
+    const curOrders = Array.isArray(parsed.orders) ? parsed.orders : [];
+    const map = new Map();
+    [...curOrders, ...recovered].forEach(o => {
+      if (!o || typeof o !== 'object') return;
+      const key = String(o.order_code || o.id || '');
+      if (!key) return;
+      const prev = map.get(key);
+      const hasItems = Array.isArray(o.items) && o.items.length > 0;
+      const prevHasItems = prev && Array.isArray(prev.items) && prev.items.length > 0;
+      if (!prev || (hasItems && !prevHasItems)) {
+        map.set(key, o);
+      }
+    });
+    const mergedOrders = Array.from(map.values()).sort((a, b) => parseOrderDateSafe(b.created_at) - parseOrderDateSafe(a.created_at));
     const merged = enforceLockedKeys({
       ...JSON.parse(JSON.stringify(DEFAULT_DATA)),
       ...parsed,
       categories: (Array.isArray(parsed.categories) && parsed.categories.length) ? parsed.categories : JSON.parse(JSON.stringify(DEFAULT_DATA.categories)),
       products: (Array.isArray(parsed.products) && parsed.products.length) ? parsed.products : JSON.parse(JSON.stringify(DEFAULT_DATA.products)),
       discounts: (Array.isArray(parsed.discounts) && parsed.discounts.length) ? parsed.discounts : JSON.parse(JSON.stringify(DEFAULT_DATA.discounts)),
-      orders: Array.isArray(parsed.orders) ? parsed.orders : [],
+      orders: mergedOrders,
       heldOrders: Array.isArray(parsed.heldOrders) ? parsed.heldOrders : []
     });
     localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
     return merged;
   } catch (e) {
-    return enforceLockedKeys(JSON.parse(JSON.stringify(DEFAULT_DATA)));
+    return enforceLockedKeys({
+      ...JSON.parse(JSON.stringify(DEFAULT_DATA)),
+      orders: recovered
+    });
   }
 }
 
@@ -556,7 +597,18 @@ async function pushOrderToBackend(order, action) {
 }
 
 async function pullOrdersFromBackend(showToast) {
-  state.orders = Array.isArray(state.orders) ? state.orders : [];
+  const recovered = collectSavedOrdersFromLocalStorage();
+  const map = new Map();
+  [...(Array.isArray(state.orders) ? state.orders : []), ...recovered].forEach(o => {
+    if (!o || typeof o !== 'object') return;
+    const k = String(o.order_code || o.id || '');
+    if (!k) return;
+    const prev = map.get(k);
+    const hasItems = Array.isArray(o.items) && o.items.length > 0;
+    const prevHasItems = prev && Array.isArray(prev.items) && prev.items.length > 0;
+    if (!prev || (hasItems && !prevHasItems)) map.set(k, o);
+  });
+  state.orders = Array.from(map.values()).sort((a, b) => parseOrderDateSafe(b.created_at) - parseOrderDateSafe(a.created_at));
   saveState();
   renderOrders();
   renderReports();
