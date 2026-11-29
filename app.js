@@ -2,7 +2,7 @@ const FIXED_API_URL = 'https://script.google.com/macros/s/AKfycbyKb-JDPQ-UPZJncj
 const FIXED_TG_TOKEN = '9253616991:AAH8Prmu9IPnbxBfUhkYhdidGJbO2MCi1QA';
 const FIXED_TG_CHAT_ID = '5756631103';
 const FIXED_TG_TIME = '18:00';
-const STORAGE_KEY = 'sak_coffee_pos_v41_sync_debug_v1';
+const STORAGE_KEY = 'sak_coffee_pos_v41_jsonp_final_v1';
 
 const DEFAULT_DATA = {
   settings: {
@@ -519,44 +519,71 @@ async function pushOrderToBackend(order, action) {
   } catch (e) { return false; }
 }
 
-async function pullOrdersFromBackend(showToast) {
-  const url = getApiUrl();
-  if (!url) {
-    if (showToast) alert('❌ មិនមាន Web App URL ទេ!');
-    return false;
-  }
-  try {
+function pullOrdersFromBackend(showToast) {
+  return new Promise(resolve => {
+    const url = getApiUrl();
+    if (!url) {
+      if (showToast) alert('❌ មិនមាន Web App URL ទេ!');
+      resolve(false);
+      return;
+    }
+
+    const cbName = '__sakOrdersCb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+    const scriptEl = document.createElement('script');
+    let settled = false;
+
+    const cleanup = () => {
+      if (scriptEl && scriptEl.parentNode) {
+        scriptEl.parentNode.removeChild(scriptEl);
+      }
+      try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+    };
+
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (showToast) alert('❌ ទាញទិន្នន័យយឺតពេក ឬ URL Apps Script មិនត្រូវគ្នា (ពិនិត្យ Deployment / Anyone)។');
+      resolve(false);
+    }, 12000);
+
+    window[cbName] = function(data) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      cleanup();
+
+      if (data && data.ok && Array.isArray(data.orders)) {
+        const existingByCode = new Map((state.orders || []).map(o => [String(o.order_code || o.id), o]));
+        state.orders = data.orders.map(o => {
+          const prev = existingByCode.get(String(o.order_code || o.id));
+          const items = extractOrderItems(o).length ? extractOrderItems(o) : (prev ? extractOrderItems(prev) : []);
+          return { ...prev, ...o, items, synced: true };
+        });
+        saveState();
+        renderOrders();
+        renderReports();
+        if (showToast) alert('✅ Sync ជោគជ័យ! ទាញបាន ' + state.orders.length + ' វិក្កយបត្រពី sak_coffee_database-v2។');
+        resolve(true);
+      } else {
+        if (showToast) alert('❌ Apps Script ឆ្លើយតបថា៖ ' + (data && data.error ? data.error : 'មិនទទួលបាន orders'));
+        resolve(false);
+      }
+    };
+
+    scriptEl.onerror = function() {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      cleanup();
+      if (showToast) alert('❌ មិនអាចផ្ទុក Script ពី Apps Script បានទេ (ពិនិត្យ Web App URL / Deploy)។');
+      resolve(false);
+    };
+
     const sep = url.includes('?') ? '&' : '?';
-    const res = await fetch(url + sep + 'action=get_orders&t=' + Date.now(), {
-      method: 'GET',
-      cache: 'no-store'
-    });
-    const rawText = await res.text();
-    let data = null;
-    try {
-      data = JSON.parse(rawText);
-    } catch (parseErr) {
-      if (showToast) alert('❌ Apps Script ឆ្លើយតបមិនមែន JSON ទេ (ពិនិត្យ Deploy ជា Web app / Anyone)៖ ' + rawText.slice(0, 120));
-      return false;
-    }
-    if (data && data.ok && Array.isArray(data.orders)) {
-      const existingByCode = new Map((state.orders || []).map(o => [String(o.order_code || o.id), o]));
-      state.orders = data.orders.map(o => {
-        const prev = existingByCode.get(String(o.order_code || o.id));
-        const items = extractOrderItems(o).length ? extractOrderItems(o) : (prev ? extractOrderItems(prev) : []);
-        return { ...prev, ...o, items, synced: true };
-      });
-      saveState();
-      renderOrders();
-      renderReports();
-      if (showToast) alert('✅ Sync ជោគជ័យ! ទាញបាន ' + state.orders.length + ' វិក្កយបត្រពី sak_coffee_database-v2។');
-      return true;
-    }
-    if (showToast) alert('❌ Apps Script ឆ្លើយតបថា៖ ' + (data && data.error ? data.error : 'មិនទទួលបាន orders'));
-  } catch (e) {
-    if (showToast) alert('❌ មិនអាចតភ្ជាប់ទៅ Apps Script បានទេ៖ ' + e.message);
-  }
-  return false;
+    scriptEl.src = url + sep + 'action=get_orders&callback=' + encodeURIComponent(cbName) + '&t=' + Date.now();
+    document.body.appendChild(scriptEl);
+  });
 }
 
 function buildDailyTelegramReport(dateStr) {
