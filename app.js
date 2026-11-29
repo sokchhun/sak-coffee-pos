@@ -250,8 +250,8 @@ function collectAllOrdersFromLocalStorage() {
           if (!norm) return;
           const key = String(norm.order_code || norm.id);
           const prev = mergedMap.get(key);
-          const currHasNamedItem = extractOrderItems(norm).some(x => x.name && !String(x.name).startsWith('ទំនិញ ('));
-          const prevHasNamedItem = prev && extractOrderItems(prev).some(x => x.name && !String(x.name).startsWith('ទំនិញ ('));
+          const currHasNamedItem = extractOrderItems(norm).some(x => x.name && !String(x.name).startsWith('ទំនិញបញ្ចូលដោយដៃ ('));
+          const prevHasNamedItem = prev && extractOrderItems(prev).some(x => x.name && !String(x.name).startsWith('ទំនិញបញ្ចូលដោយដៃ ('));
           if (!prev || (currHasNamedItem && !prevHasNamedItem) || (extractOrderItems(norm).length > extractOrderItems(prev).length)) {
             mergedMap.set(key, norm);
           }
@@ -272,8 +272,8 @@ function loadInitialState() {
     [...currentOrders, ...recoveredOrders].forEach(o => {
       const k = String(o.order_code || o.id);
       const ex = byKey.get(k);
-      const oNamed = extractOrderItems(o).some(x => x.name && !String(x.name).startsWith('ទំនិញ ('));
-      const exNamed = ex && extractOrderItems(ex).some(x => x.name && !String(x.name).startsWith('ទំនិញ ('));
+      const oNamed = extractOrderItems(o).some(x => x.name && !String(x.name).startsWith('ទំនិញបញ្ចូលដោយដៃ ('));
+      const exNamed = ex && extractOrderItems(ex).some(x => x.name && !String(x.name).startsWith('ទំនិញបញ្ចូលដោយដៃ ('));
       if (!ex || (oNamed && !exNamed) || (extractOrderItems(o).length > extractOrderItems(ex).length)) {
         byKey.set(k, o);
       }
@@ -463,7 +463,7 @@ function addToCart(prodId) {
   if (p.manual_input === 'name_and_price') {
     const customName = prompt('បញ្ចូលឈ្មោះទំនិញ៖', '');
     if (customName === null) return;
-    itemName = customName.trim() || 'ទំនិញបញ្ចូលដោយដៃ';
+    itemName = String(customName).trim() || 'ទំនិញបញ្ចូលដោយដៃ';
     const customRiel = prompt('បញ្ចូលតម្លៃសម្រាប់ ' + itemName + ' (រៀល ៛ ឬ USD $):', '5000');
     if (customRiel === null) return;
     const rawNum = Number(String(customRiel).replace(/[^0-9.]/g, ''));
@@ -1008,6 +1008,11 @@ function resumeHeldOrder(id) { const idx = state.heldOrders.findIndex(h => Strin
 function renderHeldOrders() { const bar = document.getElementById('heldOrdersBar'); if (!bar) return; bar.style.display = state.heldOrders.length ? 'flex' : 'none'; bar.innerHTML = state.heldOrders.map(h => '<button class="chip" onclick="resumeHeldOrder(\'' + h.id + '\')">⏸️ ' + h.label + '</button>').join(''); }
 function showLoginModal() { const lpin = String((state.settings && state.settings.loginPin) || '').trim(); if (!lpin || sessionLoggedIn) { sessionLoggedIn = true; return; } const p = prompt('🔐 សូមបញ្ចូល Login PIN៖'); if (p === lpin) sessionLoggedIn = true; else location.reload(); }
 function lockPosSession() { sessionLoggedIn = false; adminUnlocked = false; showLoginModal(); }
+
+window.addToCart = addToCart;
+window.completeOrder = completeOrder;
+window.renderOrders = renderOrders;
+window.pullOrdersFromBackend = pullOrdersFromBackend;
 
 injectResponsiveAndSelectStyles();
 showLoginModal();
