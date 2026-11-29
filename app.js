@@ -169,7 +169,7 @@ function formatOrderDateDisplay(val) {
 
 function cleanItemName(rawName) {
   const nm = String(rawName || '').trim();
-  if (!nm || nm === '-') return '';
+  if (!nm || nm === '-' || nm === 'មុខទំនិញ') return '';
   if (/^ទំនិញបញ្ចូលដោយដៃ\s*\(/i.test(nm) || /^ទំនិញ\s*\(/i.test(nm)) return '';
   return nm;
 }
@@ -378,7 +378,7 @@ function formatOrderItemsText(o) {
     const matched = (state.products || []).find(p => Math.abs(Number(p.price_usd || 0) - Number(o.total_usd || 0)) < 0.03);
     if (matched) return matched.name + ' x1';
   }
-  return 'មុខទំនិញ x1';
+  return '-';
 }
 
 function sanitizeItemsForPayload(items) {
@@ -735,10 +735,7 @@ function buildDailyTelegramReport(dateStr) {
   filtered.forEach(o => {
     const items = extractOrderItems(o);
     if (items.length) {
-      items.forEach(i => { const nm = cleanItemName(i.name || i.product_name) || 'មុខទំនិញ'; byItem[nm] = (byItem[nm] || 0) + Number(i.qty || 1); });
-    } else {
-      const nm = formatOrderItemsText(o);
-      byItem[nm] = (byItem[nm] || 0) + 1;
+      items.forEach(i => { const nm = cleanItemName(i.name || i.product_name); if (nm) byItem[nm] = (byItem[nm] || 0) + Number(i.qty || 1); });
     }
   });
   const itemLines = Object.entries(byItem).sort((a, b) => b[1] - a[1]).map(([n, q]) => '• ' + n + ' x' + q).join('\n') || '• មិនទាន់មានការលក់ទេ';
