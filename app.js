@@ -659,12 +659,37 @@ async function pushOrderToBackend(order, action) {
 }
 
 async function pullOrdersFromBackend(showToast) {
-  state.orders = (Array.isArray(state.orders) ? state.orders : []).map(normalizeOrderRecord).filter(Boolean);
+  const apiUrl = getApiUrl();
+  const existingList = (Array.isArray(state.orders) ? state.orders : []).map(normalizeOrderRecord).filter(Boolean);
+  const mergedMap = new Map(existingList.map(o => [String(o.order_code || o.id), o]));
+  let syncedCount = 0;
+
+  if (apiUrl && navigator.onLine) {
+    try {
+      const sep = apiUrl.includes('?') ? '&' : '?';
+      const res = await fetch(apiUrl + sep + 'action=get_orders&t=' + Date.now(), { cache: 'no-store' });
+      const rawTxt = await res.text();
+      const parsed = JSON.parse(rawTxt);
+      if (parsed && parsed.ok && Array.isArray(parsed.orders)) {
+        parsed.orders.forEach(rawOrder => {
+          const norm = normalizeOrderRecord(rawOrder);
+          if (!norm) return;
+          const k = String(norm.order_code || norm.id);
+          const prev = mergedMap.get(k);
+          const items = extractOrderItems(norm).length ? extractOrderItems(norm) : (prev ? extractOrderItems(prev) : []);
+          mergedMap.set(k, normalizeOrderRecord({ ...prev, ...norm, items, synced: true }));
+          syncedCount++;
+        });
+      }
+    } catch (e) {}
+  }
+
+  state.orders = Array.from(mergedMap.values()).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   saveState();
   renderOrders();
   renderReports();
   if (showToast) {
-    alert('✅ បានធ្វើបច្ចុប្បន្នភាពប្រវត្តិលក់រួចរាល់ (' + state.orders.length + ' វិក្កយបត្រ)។ ការលក់ថ្មីកំពុងផ្ញើទៅ Google Sheet និង Telegram ដោយស្វ័យប្រវត្តិ។');
+    alert('✅ បានធ្វើបច្ចុប្បន្នភាពប្រវត្តិលក់រួចរាល់! មាន ' + state.orders.length + ' វិក្កយបត្រ' + (syncedCount ? ' (ទាញពី Sheet ' + syncedCount + ')' : '') + '។');
   }
   return true;
 }
@@ -993,4 +1018,5 @@ hideSensitiveConnectionFields();
 bindSalesSyncButton();
 setInterval(bindSalesSyncButton, 1000);
 setInterval(hideSensitiveConnectionFields, 1000);
+pullOrdersFromBackend(false);
 setInterval(checkAutoTelegramSchedule, 30000);
