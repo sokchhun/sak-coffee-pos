@@ -1,8 +1,9 @@
 const FIXED_API_URL = 'https://script.google.com/macros/s/AKfycbwxEzEpqvZs7qXRvX49v0qcNSfNWMZEBZnSw5HiTwG9ozsFV7x8w6W53qu-zmXHAhHUCA/exec';
+const FIXED_SHEET_ID = '198REffvjXtXUEaXtX3268PQYG5tQOH22AQ2bJXMsnj8';
 const FIXED_TG_TOKEN = '9253616991:AAH8Prmu9IPnbxBfUhkYhdidGJbO2MCi1QA';
 const FIXED_TG_CHAT_ID = '5756631103';
 const FIXED_TG_TIME = '18:00';
-const STORAGE_KEY = 'sak_coffee_pos_v41_tg_once_daily_v1';
+const STORAGE_KEY = 'sak_coffee_pos_v41_final_url_v1';
 
 const DEFAULT_DATA = {
   settings: {
@@ -538,8 +539,8 @@ function fetchOrdersViaJsonp(url, timeoutMs) {
       if (done) return;
       done = true;
       cleanup();
-      reject(new Error('Timeout (ពិនិត្យថា Code.gs បាន Deploy ជា New deployment / Anyone ហើយឬនៅ)'));
-    }, timeoutMs || 12000);
+      reject(new Error('Timeout (ពិនិត្យ Code.gs / Deployment)'));
+    }, timeoutMs || 10000);
 
     window[cbName] = function(payload) {
       if (done) return;
@@ -554,7 +555,7 @@ function fetchOrdersViaJsonp(url, timeoutMs) {
       done = true;
       clearTimeout(timer);
       cleanup();
-      reject(new Error('Script load error (ពិនិត្យ Web App URL ឬ Access: Anyone)'));
+      reject(new Error('Script load error'));
     };
 
     const sep = url.indexOf('?') > -1 ? '&' : '?';
@@ -563,34 +564,123 @@ function fetchOrdersViaJsonp(url, timeoutMs) {
   });
 }
 
+function fetchOrdersViaGvizJsonp(sheetId, sheetName, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    let done = false;
+    const prevGoogle = window.google;
+
+    function cleanup() {
+      if (script.parentNode) script.parentNode.removeChild(script);
+      if (window.google && window.google.visualization && window.google.visualization.Query) {
+        try { delete window.google.visualization.Query.setResponse; } catch (e) {}
+      }
+      if (!prevGoogle) {
+        try { delete window.google; } catch (e) {}
+      }
+    }
+
+    const timer = setTimeout(() => {
+      if (done) return;
+      done = true;
+      cleanup();
+      reject(new Error('Sheet gviz timeout'));
+    }, timeoutMs || 8000);
+
+    window.google = window.google || {};
+    window.google.visualization = window.google.visualization || {};
+    window.google.visualization.Query = window.google.visualization.Query || {};
+    window.google.visualization.Query.setResponse = function(resp) {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      cleanup();
+      if (!resp || resp.status === 'error' || !resp.table) {
+        reject(new Error(resp?.errors?.[0]?.detailed_message || 'Sheet query error'));
+        return;
+      }
+      const cols = (resp.table.cols || []).map(c => String(c.label || c.id || '').trim());
+      const rows = (resp.table.rows || []).map((r, idx) => {
+        const obj = {};
+        (r.c || []).forEach((cell, cIdx) => {
+          const key = cols[cIdx] || ('col_' + cIdx);
+          obj[key] = cell ? (cell.v !== undefined ? cell.v : '') : '';
+        });
+        return {
+          id: obj.id || (idx + 1),
+          order_code: String(obj.order_code || ''),
+          subtotal: Number(obj.subtotal ?? obj.subtotal_usd ?? 0),
+          discount_name: String(obj.discount_name || ''),
+          discount: Number(obj.discount ?? obj.discount_usd ?? 0),
+          total_usd: Number(obj.total_usd || 0),
+          exchange_rate: Number(obj.exchange_rate || 4100),
+          total_khr: Number(obj.total_khr || 0),
+          payment_method: String(obj.payment_method || 'Cash'),
+          order_type: String(obj.order_type || 'Takeaway'),
+          created_at: String(obj.created_at || ''),
+          items_json: String(obj.items_json || ''),
+          synced: true
+        };
+      }).filter(o => o.order_code || o.total_usd > 0 || o.created_at).reverse();
+      resolve({ ok: true, orders: rows });
+    };
+
+    script.onerror = function() {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      cleanup();
+      reject(new Error('Sheet gviz load error'));
+    };
+
+    script.src = 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(sheetId) +
+      '/gviz/tq?sheet=' + encodeURIComponent(sheetName || 'orders') + '&_t=' + Date.now();
+    document.body.appendChild(script);
+  });
+}
+
 async function pullOrdersFromBackend(showToast) {
   const apiUrl = getApiUrl();
-  if (!apiUrl) {
-    if (showToast) alert('❌ មិនមាន Apps Script URL ទេ!');
-    return false;
-  }
-  try {
-    const data = await fetchOrdersViaJsonp(apiUrl, 12000);
-    if (data && data.ok && Array.isArray(data.orders)) {
-      const prevList = Array.isArray(state.orders) ? state.orders : [];
-      const prevMap = new Map(prevList.map(o => [String(o.order_code || o.id), o]));
-      state.orders = data.orders.map(o => {
-        const prev = prevMap.get(String(o.order_code || o.id));
-        const items = extractOrderItems(o).length ? extractOrderItems(o) : (prev ? extractOrderItems(prev) : []);
-        return { ...prev, ...o, items, synced: true };
-      });
-      saveState();
-      renderOrders();
-      renderReports();
-      if (showToast) alert('✅ Sync ប្រវត្តិលក់ជោគជ័យ! ទាញបាន ' + state.orders.length + ' វិក្កយបត្រពី sak_coffee_database-v2។');
-      return true;
+  let data = null;
+  let lastErr = '';
+
+  if (apiUrl) {
+    try {
+      data = await fetchOrdersViaJsonp(apiUrl, 10000);
+    } catch (err) {
+      lastErr = err.message;
     }
-    if (showToast) alert('❌ Apps Script ឆ្លើយតបថា៖ ' + (data && data.error ? data.error : 'មិនមានទិន្នន័យ orders'));
-    return false;
-  } catch (err) {
-    if (showToast) alert('❌ មិនអាចទាញប្រវត្តិលក់បានទេ៖ ' + err.message);
-    return false;
   }
+
+  if (!data || !data.ok || !Array.isArray(data.orders)) {
+    try {
+      data = await fetchOrdersViaGvizJsonp(FIXED_SHEET_ID, 'orders', 8000);
+    } catch (gErr) {
+      lastErr = lastErr ? (lastErr + ' / ' + gErr.message) : gErr.message;
+    }
+  }
+
+  if (data && data.ok && Array.isArray(data.orders)) {
+    const prevList = Array.isArray(state.orders) ? state.orders : [];
+    const prevMap = new Map(prevList.map(o => [String(o.order_code || o.id), o]));
+    state.orders = data.orders.map(o => {
+      const prev = prevMap.get(String(o.order_code || o.id));
+      const items = extractOrderItems(o).length ? extractOrderItems(o) : (prev ? extractOrderItems(prev) : []);
+      return { ...prev, ...o, items, synced: true };
+    });
+    saveState();
+    renderOrders();
+    renderReports();
+    if (showToast) alert('✅ Sync ប្រវត្តិលក់ជោគជ័យ! ទាញបាន ' + state.orders.length + ' វិក្កយបត្រពី sak_coffee_database-v2។');
+    return true;
+  }
+
+  renderOrders();
+  renderReports();
+  if (showToast) {
+    alert('ℹ️ មិនទាន់ទាញបានពី Sheet ទេ (កំពុងប្រើទិន្នន័យក្នុងម៉ាស៊ីន ' + (state.orders ? state.orders.length : 0) + ' វិក្កយបត្រ)៖ ' + (lastErr || 'មិនមានទិន្នន័យ'));
+  }
+  return false;
 }
 
 function buildDailyTelegramReport(dateStr) {
@@ -629,9 +719,7 @@ async function sendTelegramReport(silent) {
     return false;
   }
   const todayStr = toLocalDateStr(new Date());
-  if (silent && hasSentTelegramToday(todayStr)) {
-    return false;
-  }
+  if (silent && hasSentTelegramToday(todayStr)) return false;
   isSendingTelegramNow = true;
   try {
     const res = await fetch('https://api.telegram.org/bot' + encodeURIComponent(token) + '/sendMessage', {
