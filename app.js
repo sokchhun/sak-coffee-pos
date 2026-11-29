@@ -169,7 +169,7 @@ function formatOrderDateDisplay(val) {
 
 function cleanItemName(rawName) {
   const nm = String(rawName || '').trim();
-  if (!nm) return '';
+  if (!nm || nm === '-') return '';
   if (/^ទំនិញបញ្ចូលដោយដៃ\s*\(/i.test(nm) || /^ទំនិញ\s*\(/i.test(nm)) return '';
   return nm;
 }
@@ -224,7 +224,7 @@ function normalizeOrderRecord(o) {
     paymentMethod = 'Cash';
   }
 
-  const summaryStr = String(o.items_summary || '').trim() ||
+  const summaryStr = cleanItemName(o.items_summary) ||
     (items.length ? items.map(i => i.name + (i.size ? ' (' + i.size + ')' : '') + ' x' + i.qty).join(', ') : '');
 
   const dtObj = parseOrderDateSafe(o.created_at);
@@ -265,8 +265,8 @@ function collectTodayOrdersFromLocalStorage() {
           if (toLocalDateStr(norm.created_at) !== todayStr) return;
           const key = String(norm.order_code || norm.id);
           const prev = mergedMap.get(key);
-          const currHasRealName = extractOrderItems(norm).some(x => cleanItemName(x.name));
-          const prevHasRealName = prev && extractOrderItems(prev).some(x => cleanItemName(x.name));
+          const currHasRealName = extractOrderItems(norm).some(x => cleanItemName(x.name)) || !!cleanItemName(norm.items_summary);
+          const prevHasRealName = prev && (extractOrderItems(prev).some(x => cleanItemName(x.name)) || !!cleanItemName(prev.items_summary));
           if (!prev || (currHasRealName && !prevHasRealName) || (extractOrderItems(norm).length > extractOrderItems(prev).length)) {
             mergedMap.set(key, norm);
           }
@@ -290,8 +290,8 @@ function loadInitialState() {
     [...currentOrders, ...recoveredTodayOrders].forEach(o => {
       const k = String(o.order_code || o.id);
       const ex = byKey.get(k);
-      const oNamed = extractOrderItems(o).some(x => cleanItemName(x.name));
-      const exNamed = ex && extractOrderItems(ex).some(x => cleanItemName(x.name));
+      const oNamed = extractOrderItems(o).some(x => cleanItemName(x.name)) || !!cleanItemName(o.items_summary);
+      const exNamed = ex && (extractOrderItems(ex).some(x => cleanItemName(x.name)) || !!cleanItemName(ex.items_summary));
       if (!ex || (oNamed && !exNamed) || (extractOrderItems(o).length > extractOrderItems(ex).length)) {
         byKey.set(k, o);
       }
@@ -371,11 +371,14 @@ function formatOrderItemsText(o) {
       .filter(Boolean);
     if (parts.length) return parts.join(', ');
   }
-  if (o && String(o.items_summary || '').trim()) {
-    const cleanedSummary = cleanItemName(o.items_summary);
-    if (cleanedSummary) return cleanedSummary;
+  if (o && cleanItemName(o.items_summary)) {
+    return cleanItemName(o.items_summary);
   }
-  return '-';
+  if (o && Number(o.total_usd || 0) > 0) {
+    const matched = (state.products || []).find(p => Math.abs(Number(p.price_usd || 0) - Number(o.total_usd || 0)) < 0.03);
+    if (matched) return matched.name + ' x1';
+  }
+  return 'មុខទំនិញ x1';
 }
 
 function sanitizeItemsForPayload(items) {
@@ -729,7 +732,15 @@ function buildDailyTelegramReport(dateStr) {
   const disc = filtered.reduce((s, o) => s + Number(o.discount || 0), 0);
   const cost = filtered.reduce((s, o) => s + extractOrderItems(o).reduce((is, i) => is + Number(i.unit_cost || 0) * Number(i.qty || 1), 0), 0);
   const byItem = {};
-  filtered.forEach(o => extractOrderItems(o).forEach(i => { const nm = cleanItemName(i.name || i.product_name); if (nm) byItem[nm] = (byItem[nm] || 0) + Number(i.qty || 1); }));
+  filtered.forEach(o => {
+    const items = extractOrderItems(o);
+    if (items.length) {
+      items.forEach(i => { const nm = cleanItemName(i.name || i.product_name) || 'មុខទំនិញ'; byItem[nm] = (byItem[nm] || 0) + Number(i.qty || 1); });
+    } else {
+      const nm = formatOrderItemsText(o);
+      byItem[nm] = (byItem[nm] || 0) + 1;
+    }
+  });
   const itemLines = Object.entries(byItem).sort((a, b) => b[1] - a[1]).map(([n, q]) => '• ' + n + ' x' + q).join('\n') || '• មិនទាន់មានការលក់ទេ';
   return '☕ របាយការណ៍លក់ប្រចាំថ្ងៃ — ' + state.settings.shopName + '\n📅 ' + targetDate + '\n🧾 វិក្កយបត្រ៖ ' + filtered.length + '\n💵 ចំណូល៖ ' + fmtUsd(rev) + ' (' + fmtKhr(rev) + ')\n🏷️ បញ្ចុះតម្លៃ៖ ' + fmtUsd(disc) + '\n📈 ចំណេញប៉ាន់ស្មាន៖ ' + fmtUsd(rev - cost) + '\n\n🥤 មុខទំនិញលក់បាន៖\n' + itemLines;
 }
