@@ -2,7 +2,7 @@ const FIXED_API_URL = 'https://script.google.com/macros/s/AKfycbwxEzEpqvZs7qXRvX
 const FIXED_TG_TOKEN = '9253616991:AAH8Prmu9IPnbxBfUhkYhdidGJbO2MCi1QA';
 const FIXED_TG_CHAT_ID = '5756631103';
 const FIXED_TG_TIME = '18:00';
-const STORAGE_KEY = 'sak_coffee_pos_v41_accurate_v1';
+const STORAGE_KEY = 'sak_coffee_pos_v41_8pm_stable_v1';
 
 const DEFAULT_DATA = {
   settings: {
@@ -136,9 +136,7 @@ function injectResponsiveAndSelectStyles() {
 
 function parseOrderDateSafe(val) {
   if (!val) return new Date();
-  if (val instanceof Date) {
-    return isNaN(val.getTime()) ? new Date() : val;
-  }
+  if (val instanceof Date) return isNaN(val.getTime()) ? new Date() : val;
   const s = String(val).trim();
   const isoNoSec = s.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})$/);
   if (isoNoSec) {
@@ -167,153 +165,28 @@ function formatOrderDateDisplay(val) {
   });
 }
 
-function cleanItemName(rawName) {
-  const nm = String(rawName || '').trim();
-  if (!nm || nm === '-' || nm === 'មុខទំនិញ') return '';
-  if (/^ទំនិញបញ្ចូលដោយដៃ\s*\(/i.test(nm) || /^ទំនិញ\s*\(/i.test(nm)) return '';
-  return nm;
-}
-
-function normalizeOrderRecord(o) {
-  if (!o || typeof o !== 'object') return null;
-  const rate = Number((state && state.settings && state.settings.exchangeRate) || o.exchange_rate || 4100);
-  let items = [];
-  if (Array.isArray(o.items) && o.items.length) {
-    items = o.items.map(it => ({
-      ...it,
-      name: cleanItemName(it.name || it.product_name),
-      qty: Number(it.qty || 1),
-      unit_price: Number(it.unit_price ?? it.unit_price_usd ?? 0),
-      unit_cost: Number(it.unit_cost ?? it.unit_cost_usd ?? 0)
-    }));
-  } else if (typeof o.items_json === 'string' && o.items_json.trim().startsWith('[')) {
-    try {
-      const parsed = JSON.parse(o.items_json);
-      if (Array.isArray(parsed) && parsed.length) {
-        items = parsed.map(it => ({
-          ...it,
-          name: cleanItemName(it.name || it.product_name),
-          qty: Number(it.qty || 1),
-          unit_price: Number(it.unit_price ?? it.unit_price_usd ?? 0),
-          unit_cost: Number(it.unit_cost ?? it.unit_cost_usd ?? 0)
-        }));
-      }
-    } catch (e) {}
-  }
-
-  let totalUsd = Number(o.total_usd || 0);
-  const rawPay = String(o.payment_method || '').trim();
-  const khrMatch = rawPay.match(/^(\d+(?:\.\d+)?)\s*(Cash|KHQR|ABA|ACLEDA|Card|QR)?$/i);
-  if ((!totalUsd || totalUsd <= 0) && khrMatch) {
-    const khrVal = Number(khrMatch[1]);
-    if (khrVal >= 100) {
-      totalUsd = Number((khrVal / rate).toFixed(2));
-    }
-  }
-
-  let paymentMethod = rawPay || 'Cash';
-  if (khrMatch && khrMatch[2]) {
-    paymentMethod = khrMatch[2];
-  } else if (/^\d+(\.\d+)?$/.test(rawPay)) {
-    paymentMethod = 'Cash';
-  }
-
-  const summaryStr = cleanItemName(o.items_summary) ||
-    (items.length ? items.filter(i => i.name).map(i => i.name + (i.size ? ' (' + i.size + ')' : '') + ' x' + i.qty).join(', ') : '');
-
-  const dtObj = parseOrderDateSafe(o.created_at);
-  return {
-    ...o,
-    id: o.id || Date.now(),
-    order_code: String(o.order_code || o.id || ''),
-    created_at: dtObj.toISOString(),
-    subtotal: Number(o.subtotal ?? o.subtotal_usd ?? totalUsd ?? 0),
-    discount_name: String(o.discount_name || ''),
-    discount: Number(o.discount ?? o.discount_usd ?? 0),
-    total_usd: Number((totalUsd || 0).toFixed(2)),
-    total_khr: Number(o.total_khr || Math.round((totalUsd || 0) * rate)),
-    payment_method: paymentMethod,
-    order_type: String(o.order_type || 'Takeaway'),
-    items: items,
-    items_json: items.length ? JSON.stringify(items) : (typeof o.items_json === 'string' ? o.items_json : '[]'),
-    items_summary: summaryStr,
-    synced: true
-  };
-}
-
-function collectTodayOrdersFromLocalStorage() {
-  const todayStr = toLocalDateStr(new Date());
-  const mergedMap = new Map();
-  try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (!k || k.startsWith('sak_tg_sent_lock_')) continue;
-      try {
-        const raw = localStorage.getItem(k);
-        if (!raw || !raw.startsWith('{')) continue;
-        const obj = JSON.parse(raw);
-        const arr = obj && Array.isArray(obj.orders) ? obj.orders : [];
-        arr.forEach(item => {
-          const norm = normalizeOrderRecord(item);
-          if (!norm) return;
-          if (toLocalDateStr(norm.created_at) !== todayStr) return;
-          const key = String(norm.order_code || norm.id);
-          const prev = mergedMap.get(key);
-          const currHasRealName = extractOrderItems(norm).some(x => cleanItemName(x.name)) || !!cleanItemName(norm.items_summary);
-          const prevHasRealName = prev && (extractOrderItems(prev).some(x => cleanItemName(x.name)) || !!cleanItemName(prev.items_summary));
-          if (!prev || (currHasRealName && !prevHasRealName) || (extractOrderItems(norm).length > extractOrderItems(prev).length)) {
-            mergedMap.set(key, norm);
-          }
-        });
-      } catch (e) {}
-    }
-  } catch (e) {}
-  return Array.from(mergedMap.values()).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-}
-
 function loadInitialState() {
-  const recoveredTodayOrders = collectTodayOrdersFromLocalStorage();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : {};
-    const todayStr = toLocalDateStr(new Date());
-    const currentOrders = Array.isArray(parsed.orders)
-      ? parsed.orders.map(normalizeOrderRecord).filter(o => o && toLocalDateStr(o.created_at) === todayStr)
-      : [];
-    const byKey = new Map();
-    [...currentOrders, ...recoveredTodayOrders].forEach(o => {
-      const k = String(o.order_code || o.id);
-      const ex = byKey.get(k);
-      const oNamed = extractOrderItems(o).some(x => cleanItemName(x.name)) || !!cleanItemName(o.items_summary);
-      const exNamed = ex && (extractOrderItems(ex).some(x => cleanItemName(x.name)) || !!cleanItemName(ex.items_summary));
-      if (!ex || (oNamed && !exNamed) || (extractOrderItems(o).length > extractOrderItems(ex).length)) {
-        byKey.set(k, o);
-      }
-    });
-    const finalOrders = Array.from(byKey.values()).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-
+    if (!raw) {
+      const base = enforceLockedKeys(JSON.parse(JSON.stringify(DEFAULT_DATA)));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(base));
+      return base;
+    }
+    const parsed = JSON.parse(raw);
     const merged = enforceLockedKeys({
       ...JSON.parse(JSON.stringify(DEFAULT_DATA)),
       ...parsed,
-      categories: (Array.isArray(parsed.categories) && parsed.categories.length)
-        ? parsed.categories
-        : JSON.parse(JSON.stringify(DEFAULT_DATA.categories)),
-      products: (Array.isArray(parsed.products) && parsed.products.length)
-        ? parsed.products
-        : JSON.parse(JSON.stringify(DEFAULT_DATA.products)),
-      discounts: (Array.isArray(parsed.discounts) && parsed.discounts.length)
-        ? parsed.discounts
-        : JSON.parse(JSON.stringify(DEFAULT_DATA.discounts)),
-      orders: finalOrders,
+      categories: (Array.isArray(parsed.categories) && parsed.categories.length) ? parsed.categories : JSON.parse(JSON.stringify(DEFAULT_DATA.categories)),
+      products: (Array.isArray(parsed.products) && parsed.products.length) ? parsed.products : JSON.parse(JSON.stringify(DEFAULT_DATA.products)),
+      discounts: (Array.isArray(parsed.discounts) && parsed.discounts.length) ? parsed.discounts : JSON.parse(JSON.stringify(DEFAULT_DATA.discounts)),
+      orders: Array.isArray(parsed.orders) ? parsed.orders : [],
       heldOrders: Array.isArray(parsed.heldOrders) ? parsed.heldOrders : []
     });
     localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
     return merged;
   } catch (e) {
-    return enforceLockedKeys({
-      ...JSON.parse(JSON.stringify(DEFAULT_DATA)),
-      orders: recoveredTodayOrders
-    });
+    return enforceLockedKeys(JSON.parse(JSON.stringify(DEFAULT_DATA)));
   }
 }
 
@@ -356,18 +229,9 @@ function extractOrderItems(o) {
 function formatOrderItemsText(o) {
   const arr = extractOrderItems(o);
   if (arr.length) {
-    const parts = arr
-      .map(i => {
-        const nm = cleanItemName(i.name || i.product_name);
-        if (!nm) return '';
-        return nm + (i.size ? ' (' + i.size + ')' : '') + ' x' + (i.qty || 1);
-      })
-      .filter(Boolean);
-    if (parts.length) return parts.join(', ');
+    return arr.map(i => (i.name || i.product_name || 'ទំនិញ') + (i.size ? ' (' + i.size + ')' : '') + ' x' + (i.qty || 1)).join(', ');
   }
-  if (o && cleanItemName(o.items_summary)) {
-    return cleanItemName(o.items_summary);
-  }
+  if (o && o.items_summary) return String(o.items_summary);
   return 'មិនមានឈ្មោះ';
 }
 
@@ -624,7 +488,7 @@ async function completeOrder(doPrint) {
   const code = 'SC-' + now.toISOString().slice(2,10).replace(/-/g,'') + '-' + String(now.getTime()).slice(-4);
   const itemsCopy = sanitizeItemsForPayload(cart);
   const itemsSummary = itemsCopy.map(i => i.name + (i.size ? ' (' + i.size + ')' : '') + ' x' + i.qty).join(', ');
-  const order = normalizeOrderRecord({
+  const order = {
     id: Date.now(), order_code: code, subtotal: Number(t.subtotal.toFixed(2)),
     discount_name: t.discountName, discount: Number(t.discount.toFixed(2)),
     total_usd: Number(t.total.toFixed(2)), exchange_rate: Number(state.settings.exchangeRate || 4100),
@@ -632,7 +496,7 @@ async function completeOrder(doPrint) {
     payment_method: selectedPay, order_type: document.getElementById('orderTypeSelect')?.value || 'Takeaway',
     created_at: now.toISOString(), synced: true, items: itemsCopy,
     items_json: JSON.stringify(itemsCopy), items_summary: itemsSummary
-  });
+  };
   state.orders.unshift(order); saveState(); closeCheckout(); clearCart();
   if (doPrint) printReceipt(order);
   renderOrders();
@@ -692,25 +556,12 @@ async function pushOrderToBackend(order, action) {
 }
 
 async function pullOrdersFromBackend(showToast) {
-  const todayStr = toLocalDateStr(new Date());
-  const recovered = collectTodayOrdersFromLocalStorage();
-  const current = (Array.isArray(state.orders) ? state.orders : [])
-    .map(normalizeOrderRecord)
-    .filter(o => o && toLocalDateStr(o.created_at) === todayStr);
-  const byKey = new Map();
-  [...current, ...recovered].forEach(o => {
-    const k = String(o.order_code || o.id);
-    const ex = byKey.get(k);
-    if (!ex || (extractOrderItems(o).length > extractOrderItems(ex).length)) {
-      byKey.set(k, o);
-    }
-  });
-  state.orders = Array.from(byKey.values()).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  state.orders = Array.isArray(state.orders) ? state.orders : [];
   saveState();
   renderOrders();
   renderReports();
   if (showToast) {
-    alert('✅ បានធ្វើបច្ចុប្បន្នភាពប្រវត្តិលក់ថ្ងៃនេះរួចរាល់! មាន ' + state.orders.length + ' វិក្កយបត្រ។');
+    alert('✅ បានធ្វើបច្ចុប្បន្នភាពប្រវត្តិលក់រួចរាល់! មាន ' + state.orders.length + ' វិក្កយបត្រ។');
   }
   return true;
 }
@@ -722,12 +573,7 @@ function buildDailyTelegramReport(dateStr) {
   const disc = filtered.reduce((s, o) => s + Number(o.discount || 0), 0);
   const cost = filtered.reduce((s, o) => s + extractOrderItems(o).reduce((is, i) => is + Number(i.unit_cost || 0) * Number(i.qty || 1), 0), 0);
   const byItem = {};
-  filtered.forEach(o => {
-    const items = extractOrderItems(o);
-    if (items.length) {
-      items.forEach(i => { const nm = cleanItemName(i.name || i.product_name); if (nm) byItem[nm] = (byItem[nm] || 0) + Number(i.qty || 1); });
-    }
-  });
+  filtered.forEach(o => extractOrderItems(o).forEach(i => { const nm = i.name || i.product_name || 'ទំនិញ'; byItem[nm] = (byItem[nm] || 0) + Number(i.qty || 1); }));
   const itemLines = Object.entries(byItem).sort((a, b) => b[1] - a[1]).map(([n, q]) => '• ' + n + ' x' + q).join('\n') || '• មិនទាន់មានការលក់ទេ';
   return '☕ របាយការណ៍លក់ប្រចាំថ្ងៃ — ' + state.settings.shopName + '\n📅 ' + targetDate + '\n🧾 វិក្កយបត្រ៖ ' + filtered.length + '\n💵 ចំណូល៖ ' + fmtUsd(rev) + ' (' + fmtKhr(rev) + ')\n🏷️ បញ្ចុះតម្លៃ៖ ' + fmtUsd(disc) + '\n📈 ចំណេញប៉ាន់ស្មាន៖ ' + fmtUsd(rev - cost) + '\n\n🥤 មុខទំនិញលក់បាន៖\n' + itemLines;
 }
@@ -803,22 +649,19 @@ function updateSyncIndicator() {
 function renderOrders() {
   const tbody = document.getElementById('ordersTable');
   if (!tbody) return;
-  const todayStr = toLocalDateStr(new Date());
-  const rows = (state.orders || [])
-    .map(normalizeOrderRecord)
-    .filter(o => o && toLocalDateStr(o.created_at) === todayStr);
+  const rows = Array.isArray(state.orders) ? state.orders : [];
   tbody.innerHTML = rows.map(o =>
     '<tr>' +
-      '<td><strong>' + o.order_code + '</strong></td>' +
+      '<td><strong>' + (o.order_code || o.id) + '</strong></td>' +
       '<td>' + formatOrderDateDisplay(o.created_at) + '</td>' +
       '<td>' + formatOrderItemsText(o) + '</td>' +
-      '<td>' + (o.discount > 0 ? '-' + fmtUsd(o.discount) : '-') + '</td>' +
+      '<td>' + (Number(o.discount || 0) > 0 ? '-' + fmtUsd(o.discount) : '-') + '</td>' +
       '<td><strong>' + fmtUsd(o.total_usd) + '</strong></td>' +
-      '<td>' + o.payment_method + '</td>' +
+      '<td>' + (o.payment_method || 'Cash') + '</td>' +
       '<td>✅</td>' +
       '<td><button class="btn btn-danger btn-sm" onclick="deleteOrder(\'' + o.id + '\')">លុប</button></td>' +
     '</tr>'
-  ).join('') || '<tr><td colspan="8" style="text-align:center; color:var(--muted);">មិនទាន់មានប្រវត្តិលក់ថ្ងៃនេះទេ</td></tr>';
+  ).join('') || '<tr><td colspan="8" style="text-align:center; color:var(--muted);">មិនទាន់មានប្រវត្តិលក់ទេ</td></tr>';
 }
 
 function resizeImage(file, maxSize, cb) {
@@ -926,7 +769,7 @@ function initReportFilters() {
 function renderReports() {
   const mode = document.getElementById('repMode')?.value || 'daily';
   const dVal = document.getElementById('repDate')?.value || '', mVal = document.getElementById('repMonth')?.value || '', yVal = document.getElementById('repYear')?.value || '';
-  const filtered = (state.orders || []).map(normalizeOrderRecord).filter(o => { if (!o) return false; const dt = toLocalDateStr(o.created_at); return mode === 'daily' ? dt === dVal : (mode === 'monthly' ? dt.startsWith(mVal) : dt.startsWith(yVal)); });
+  const filtered = (state.orders || []).filter(o => { if (!o) return false; const dt = toLocalDateStr(o.created_at); return mode === 'daily' ? dt === dVal : (mode === 'monthly' ? dt.startsWith(mVal) : dt.startsWith(yVal)); });
   const rev = filtered.reduce((s, o) => s + Number(o.total_usd || 0), 0);
   const disc = filtered.reduce((s, o) => s + Number(o.discount || 0), 0);
   const cost = filtered.reduce((s, o) => s + extractOrderItems(o).reduce((is, i) => is + Number(i.unit_cost || 0) * Number(i.qty || 1), 0), 0);
