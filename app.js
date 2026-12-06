@@ -1,7 +1,10 @@
-const STORAGE_KEY = 'sak_coffee_ai_state_khr_4000_v5';
+const STORAGE_KEY = 'sak_coffee_ai_state_khr_4000_v9';
 const SAVED_URL_KEY = 'sak_coffee_saved_api_url';
 const SAVED_RATE_KEY = 'sak_coffee_saved_rate';
 const DEFAULT_RATE = 4000;
+
+// Backend API URL (/exec) ភ្ជាប់ជាប់ស្រាប់សម្រាប់ sak_coffee_database-v2
+const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbwa1xRYNdi5sFEYoLQgQiH23W6JdLHwcEjES4-0vZjMRVVcNTeJg5NmLBcEYF5WsFE/exec';
 
 const I18N = {
   km: {
@@ -34,63 +37,72 @@ const I18N = {
   }
 };
 
-const CATALOG_41 = [
-  { id: 1, category_id: 1, name: 'សូកូឡា (Chocolate)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
-  { id: 2, category_id: 1, name: 'កាហ្វេឡាតេ (Cafe Latte)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
-  { id: 3, category_id: 1, name: 'កាហ្វេម៉ូកា (Mocha)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
-  { id: 4, category_id: 1, name: 'អាម៉េរិចខាណូ (Americano)', price_khr: 5000, cost_khr: 1600, price_usd: 1.25, cost_usd: 0.40, has_sweet_ice: true, manual_input: '', is_available: true },
-  { id: 5, category_id: 1, name: 'តែបៃតងឡាតេ (Green Tea Latte)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
-  { id: 6, category_id: 1, name: 'កាពូឈីណូ (Cappuccino)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
-  { id: 7, category_id: 2, name: 'កាហ្វេទឹកដោះគោទឹកកក (Iced Condensed Milk)', price_khr: 4000, cost_khr: 1400, price_usd: 1.00, cost_usd: 0.35, has_sweet_ice: true, manual_input: '', is_available: true },
+// បញ្ជីមុខទំនិញទាំង ៤២ មុខ តាមឯកសារ ម៉ឺនុយ.docx និងអត្រា 4,000 ៛
+const CATALOG_42 = [
+  { id: 1, category_id: 1, name: 'សូកូឡា (Chocolate)', price_khr: 4000, cost_khr: 1600, price_usd: 1.00, cost_usd: 0.40, has_sweet_ice: true, manual_input: '', is_available: true },
+  { id: 2, category_id: 1, name: 'កាហ្វេឡាតេ (Cafe Latte)', price_khr: 4000, cost_khr: 1600, price_usd: 1.00, cost_usd: 0.40, has_sweet_ice: true, manual_input: '', is_available: true },
+  { id: 3, category_id: 1, name: 'កាហ្វេម៉ូកា (Mocha)', price_khr: 4000, cost_khr: 1600, price_usd: 1.00, cost_usd: 0.40, has_sweet_ice: true, manual_input: '', is_available: true },
+  { id: 4, category_id: 1, name: 'អាម៉េរិចខាណូ (Americano)', price_khr: 4000, cost_khr: 1400, price_usd: 1.00, cost_usd: 0.35, has_sweet_ice: true, manual_input: '', is_available: true },
+  { id: 5, category_id: 1, name: 'តែបៃតងឡាតេ (Green Tea Latte)', price_khr: 4000, cost_khr: 1600, price_usd: 1.00, cost_usd: 0.40, has_sweet_ice: true, manual_input: '', is_available: true },
+  { id: 6, category_id: 1, name: 'កាពូឈីណូ (Cappuccino)', price_khr: 4000, cost_khr: 1600, price_usd: 1.00, cost_usd: 0.40, has_sweet_ice: true, manual_input: '', is_available: true },
+
+  { id: 7, category_id: 2, name: 'កាហ្វេទឹកដោះគោទឹកកក (Iced Condensed Milk)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
   { id: 8, category_id: 2, name: 'កាហ្វេឡាតេ (Iced Cafe Latte)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
   { id: 9, category_id: 2, name: 'ប្រោនស៊ូហ្គ័រ (Brown Sugar)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
-  { id: 10, category_id: 2, name: 'តែបៃតងទឹកដោះគោទឹកកក (Iced Green Tea Latte)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
-  { id: 11, category_id: 2, name: 'អាម៉េរិចខាណូ (Iced Americano)', price_khr: 4000, cost_khr: 1400, price_usd: 1.00, cost_usd: 0.35, has_sweet_ice: true, manual_input: '', is_available: true },
+  { id: 10, category_id: 2, name: 'តែបៃតងទឹកដោះគោទឹកកក (Green Tea Latte)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
+  { id: 11, category_id: 2, name: 'អាម៉េរិចខាណូ (Americano)', price_khr: 4000, cost_khr: 1400, price_usd: 1.00, cost_usd: 0.35, has_sweet_ice: true, manual_input: '', is_available: true },
   { id: 12, category_id: 2, name: 'សូកូឡា (Iced Chocolate)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
   { id: 13, category_id: 2, name: 'កាពូឈីណូ (Iced Cappuccino)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
   { id: 14, category_id: 2, name: 'កាហ្វេម៉ូកា (Iced Mocha)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
   { id: 15, category_id: 2, name: 'ឡាតេស្ករការ៉ាមែលទឹកកក (Iced Caramel Latte)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
-  { id: 16, category_id: 3, name: 'ការ៉ាមែលហ្វ្រាប៉េ (Caramel Frappe)', price_khr: 6000, cost_khr: 2200, price_usd: 1.50, cost_usd: 0.55, has_sweet_ice: true, manual_input: '', is_available: true },
-  { id: 17, category_id: 3, name: 'តែបៃតងហ្វ្រាប៉េ (Green Tea Frappe)', price_khr: 6000, cost_khr: 2200, price_usd: 1.50, cost_usd: 0.55, has_sweet_ice: true, manual_input: '', is_available: true },
-  { id: 18, category_id: 3, name: 'ស្ត្របឺរីហ្វ្រាប៉េ (Strawberry Frappe)', price_khr: 6000, cost_khr: 2200, price_usd: 1.50, cost_usd: 0.55, has_sweet_ice: true, manual_input: '', is_available: true },
-  { id: 19, category_id: 3, name: 'សូកូឡាក្រឡុក (Chocolate Frappe)', price_khr: 6000, cost_khr: 2200, price_usd: 1.50, cost_usd: 0.55, has_sweet_ice: true, manual_input: '', is_available: true },
-  { id: 20, category_id: 3, name: 'ម៉ូកាហ្វ្រាប៉េ (Mocha Frappe)', price_khr: 6000, cost_khr: 2200, price_usd: 1.50, cost_usd: 0.55, has_sweet_ice: true, manual_input: '', is_available: true },
-  { id: 21, category_id: 3, name: 'កាហ្វេហ្វ្រាប៉េ (Coffee Frappe)', price_khr: 6000, cost_khr: 2200, price_usd: 1.50, cost_usd: 0.55, has_sweet_ice: true, manual_input: '', is_available: true },
-  { id: 22, category_id: 4, name: 'ផាសិន សូដា (Passion Soda)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
-  { id: 23, category_id: 4, name: 'ស្ត្របឺរី សូដា (Strawberry Soda)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
-  { id: 24, category_id: 4, name: 'ប៊្លូគុយរ៉ាកាវ សូដា (Blue Curacao Soda)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
-  { id: 25, category_id: 4, name: 'ប៊្លូបឺរី សូដា (Blueberry Soda)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
-  { id: 26, category_id: 4, name: 'គីវី សូដា (Kiwi Soda)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
-  { id: 27, category_id: 5, name: 'តែបៃតងគុជ (Bubble Green Tea)', price_khr: 6000, cost_khr: 2200, price_usd: 1.50, cost_usd: 0.55, has_sweet_ice: true, manual_input: '', is_available: true },
-  { id: 28, category_id: 5, name: 'តែក្រហមគុជ (Bubble Red Milk Tea)', price_khr: 6000, cost_khr: 2200, price_usd: 1.50, cost_usd: 0.55, has_sweet_ice: true, manual_input: '', is_available: true },
-  { id: 29, category_id: 5, name: 'តែគុជ (Bubble Milk Tea)', price_khr: 6000, cost_khr: 2200, price_usd: 1.50, cost_usd: 0.55, has_sweet_ice: true, manual_input: '', is_available: true },
-  { id: 30, category_id: 5, name: 'សូកូឡាគុជ (Chocolate Bubble Tea)', price_khr: 6000, cost_khr: 2200, price_usd: 1.50, cost_usd: 0.55, has_sweet_ice: true, manual_input: '', is_available: true },
-  { id: 31, category_id: 6, name: 'ស្ត្រីង ពណ៌លឿង (Sting Gold)', price_khr: 3000, cost_khr: 2000, price_usd: 0.75, cost_usd: 0.50, has_sweet_ice: false, manual_input: 'price', is_available: true },
-  { id: 32, category_id: 6, name: 'ស្ត្រីង ពណ៌ក្រហម (Sting Strawberry)', price_khr: 3000, cost_khr: 2000, price_usd: 0.75, cost_usd: 0.50, has_sweet_ice: false, manual_input: 'price', is_available: true },
-  { id: 33, category_id: 6, name: 'ស្ព្រៃត៍ (Sprite)', price_khr: 3000, cost_khr: 2000, price_usd: 0.75, cost_usd: 0.50, has_sweet_ice: false, manual_input: 'price', is_available: true },
-  { id: 34, category_id: 6, name: 'កូកាកូឡា (Coca-Cola)', price_khr: 3000, cost_khr: 2000, price_usd: 0.75, cost_usd: 0.50, has_sweet_ice: false, manual_input: 'price', is_available: true },
-  { id: 35, category_id: 6, name: 'ហ្វាន់តា រសជាតិក្រូច (Fanta Orange)', price_khr: 3000, cost_khr: 2000, price_usd: 0.75, cost_usd: 0.50, has_sweet_ice: false, manual_input: 'price', is_available: true },
-  { id: 36, category_id: 6, name: 'ខារ៉ាបាវ (Carabao)', price_khr: 3000, cost_khr: 2000, price_usd: 0.75, cost_usd: 0.50, has_sweet_ice: false, manual_input: 'price', is_available: true },
-  { id: 37, category_id: 6, name: 'រេដប៊ុល (Red Bull)', price_khr: 3000, cost_khr: 2000, price_usd: 0.75, cost_usd: 0.50, has_sweet_ice: false, manual_input: 'price', is_available: true },
-  { id: 38, category_id: 6, name: 'បាកាស (Bacchus)', price_khr: 3000, cost_khr: 2000, price_usd: 0.75, cost_usd: 0.50, has_sweet_ice: false, manual_input: 'price', is_available: true },
-  { id: 39, category_id: 6, name: 'ឆែមពាន (Champion)', price_khr: 3000, cost_khr: 2000, price_usd: 0.75, cost_usd: 0.50, has_sweet_ice: false, manual_input: 'price', is_available: true },
-  { id: 40, category_id: 6, name: 'វីហ្គ័រ ផៅវ័រ អាយស៍ (Vigor Power Ice)', price_khr: 3000, cost_khr: 2000, price_usd: 0.75, cost_usd: 0.50, has_sweet_ice: false, manual_input: 'price', is_available: true },
-  { id: 41, category_id: 7, name: 'អាហារសម្រន់ (បញ្ចូលដោយដៃ) (Custom Snack)', price_khr: 4000, cost_khr: 2000, price_usd: 1.00, cost_usd: 0.50, has_sweet_ice: false, manual_input: 'name_and_price', is_available: true }
+  { id: 16, category_id: 2, name: 'តែក្រូចឆ្មា (Ice lemon tea)', price_khr: 4000, cost_khr: 1400, price_usd: 1.00, cost_usd: 0.35, has_sweet_ice: true, manual_input: '', is_available: true },
+
+  { id: 17, category_id: 3, name: 'ការ៉ាមែលហ្វ្រាប៉េ (Caramel Frappe)', price_khr: 6000, cost_khr: 2200, price_usd: 1.50, cost_usd: 0.55, has_sweet_ice: true, manual_input: '', is_available: true },
+  { id: 18, category_id: 3, name: 'តែបៃតងហ្វ្រាប៉េ (Grean Tea Frappe)', price_khr: 6000, cost_khr: 2200, price_usd: 1.50, cost_usd: 0.55, has_sweet_ice: true, manual_input: '', is_available: true },
+  { id: 19, category_id: 3, name: 'ស្ត្របឺរីហ្វ្រាប៉េ (Strawberry Frappe)', price_khr: 6000, cost_khr: 2200, price_usd: 1.50, cost_usd: 0.55, has_sweet_ice: true, manual_input: '', is_available: true },
+  { id: 20, category_id: 3, name: 'សូកូឡាក្រឡុក (Chocolate Frappe)', price_khr: 6000, cost_khr: 2200, price_usd: 1.50, cost_usd: 0.55, has_sweet_ice: true, manual_input: '', is_available: true },
+  { id: 21, category_id: 3, name: 'ម៉ូកាហ្វ្រាប៉េ (Mocha Frappe)', price_khr: 6000, cost_khr: 2200, price_usd: 1.50, cost_usd: 0.55, has_sweet_ice: true, manual_input: '', is_available: true },
+  { id: 22, category_id: 3, name: 'កាហ្វេហ្វ្រាប៉េ (Coffee Frappe)', price_khr: 6000, cost_khr: 2200, price_usd: 1.50, cost_usd: 0.55, has_sweet_ice: true, manual_input: '', is_available: true },
+
+  { id: 23, category_id: 4, name: 'ផាសិន សូដា (Passion Soda)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
+  { id: 24, category_id: 4, name: 'ស្ត្របឺរី សូដា (Strawberry Soda)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
+  { id: 25, category_id: 4, name: 'ប៊្លូគុយរ៉ាកាវ សូដា (Blue Curacao Soda)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
+  { id: 26, category_id: 4, name: 'ប៊្លូបឺរី សូដា (Blueberry Soda)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
+  { id: 27, category_id: 4, name: 'គីវី សូដា (Kiwi Soda)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
+
+  { id: 28, category_id: 5, name: 'តែបៃតងគុជ (Bubble Grean Tea)', price_khr: 6000, cost_khr: 2200, price_usd: 1.50, cost_usd: 0.55, has_sweet_ice: true, manual_input: '', is_available: true },
+  { id: 29, category_id: 5, name: 'តែក្រហមគុជ (Bubble Red Milk Tea)', price_khr: 6000, cost_khr: 2200, price_usd: 1.50, cost_usd: 0.55, has_sweet_ice: true, manual_input: '', is_available: true },
+  { id: 30, category_id: 5, name: 'តែគុជ (Bubble Milk Tea)', price_khr: 6000, cost_khr: 2200, price_usd: 1.50, cost_usd: 0.55, has_sweet_ice: true, manual_input: '', is_available: true },
+  { id: 31, category_id: 5, name: 'សូកូឡាគុជ (Chocolate Buble Tea)', price_khr: 6000, cost_khr: 2200, price_usd: 1.50, cost_usd: 0.55, has_sweet_ice: true, manual_input: '', is_available: true },
+
+  { id: 32, category_id: 6, name: 'ស្ត្រីង ពណ៌លឿង (Sting Gold)', price_khr: 3000, cost_khr: 2000, price_usd: 0.75, cost_usd: 0.50, has_sweet_ice: false, manual_input: 'price', is_available: true },
+  { id: 33, category_id: 6, name: 'ស្ត្រីង ពណ៌ក្រហម (Sting Strawberry)', price_khr: 3000, cost_khr: 2000, price_usd: 0.75, cost_usd: 0.50, has_sweet_ice: false, manual_input: 'price', is_available: true },
+  { id: 34, category_id: 6, name: 'ស្ព្រៃត៍ (Sprite)', price_khr: 3000, cost_khr: 2000, price_usd: 0.75, cost_usd: 0.50, has_sweet_ice: false, manual_input: 'price', is_available: true },
+  { id: 35, category_id: 6, name: 'កូកាកូឡា (Coca-Cola)', price_khr: 3000, cost_khr: 2000, price_usd: 0.75, cost_usd: 0.50, has_sweet_ice: false, manual_input: 'price', is_available: true },
+  { id: 36, category_id: 6, name: 'ហ្វាន់តា រសជាតិក្រូច (Fanta Orange)', price_khr: 3000, cost_khr: 2000, price_usd: 0.75, cost_usd: 0.50, has_sweet_ice: false, manual_input: 'price', is_available: true },
+  { id: 37, category_id: 6, name: 'ខារ៉ាបាវ (Carabao)', price_khr: 3000, cost_khr: 2000, price_usd: 0.75, cost_usd: 0.50, has_sweet_ice: false, manual_input: 'price', is_available: true },
+  { id: 38, category_id: 6, name: 'រេដប៊ុល (Red Bull)', price_khr: 3000, cost_khr: 2000, price_usd: 0.75, cost_usd: 0.50, has_sweet_ice: false, manual_input: 'price', is_available: true },
+  { id: 39, category_id: 6, name: 'បាឃូស (Bacchus)', price_khr: 3000, cost_khr: 2000, price_usd: 0.75, cost_usd: 0.50, has_sweet_ice: false, manual_input: 'price', is_available: true },
+  { id: 40, category_id: 6, name: 'ឆែមពាន (Champion)', price_khr: 3000, cost_khr: 2000, price_usd: 0.75, cost_usd: 0.50, has_sweet_ice: false, manual_input: 'price', is_available: true },
+  { id: 41, category_id: 6, name: 'វីហ្គ័រ ផៅវ័រ អាយស៍ (Vigor Power Ice)', price_khr: 3000, cost_khr: 2000, price_usd: 0.75, cost_usd: 0.50, has_sweet_ice: false, manual_input: 'price', is_available: true },
+
+  { id: 42, category_id: 7, name: 'អាហារសម្រន់ (បញ្ចូលឈ្មោះ និងតំលៃដោយដៃ)', price_khr: 4000, cost_khr: 2000, price_usd: 1.00, cost_usd: 0.50, has_sweet_ice: false, manual_input: 'name_and_price', is_available: true }
 ];
 
 const CATEGORIES = [
-  { id: 1, name: 'Hot Drinks (ក្តៅ)' },
-  { id: 2, name: 'Iced Drinks (ទឹកកក)' },
-  { id: 3, name: 'Frappe (ក្រឡុក)' },
-  { id: 4, name: 'Italian Soda (សូដា)' },
-  { id: 5, name: 'Bubble Tea (តែគុជ)' },
-  { id: 6, name: 'Canned Drinks (កំប៉ុង)' },
-  { id: 7, name: 'Snacks (អាហារសម្រន់)' }
+  { id: 1, name: 'ភេសជ្ជៈក្ដៅ (Hot Drinks)' },
+  { id: 2, name: 'ភេសជ្ជៈត្រជាក់ (Iced Drinks)' },
+  { id: 3, name: 'ភេសជ្ជៈក្រឡុក (Frappe)' },
+  { id: 4, name: 'សូដា (Italian Soda)' },
+  { id: 5, name: 'តែគុជ (Bubble Tea)' },
+  { id: 6, name: 'ភេសជ្ជៈកំប៉ុង (Canned Drinks)' },
+  { id: 7, name: 'អាហារសម្រន់ (Snacks)' }
 ];
 
 let state = loadState();
 let cart = [];
 let activeCat = 'all';
+let isSyncing = false;
 
 function loadState() {
   let loaded = null;
@@ -99,14 +111,14 @@ function loadState() {
     if (raw) loaded = JSON.parse(raw);
   } catch (e) {}
 
-  const savedUrl = localStorage.getItem(SAVED_URL_KEY) || '';
+  const savedUrl = localStorage.getItem(SAVED_URL_KEY) || DEFAULT_API_URL;
   const savedRate = Number(localStorage.getItem(SAVED_RATE_KEY) || DEFAULT_RATE);
 
   if (loaded) {
-    if (!loaded.apiUrl && savedUrl) loaded.apiUrl = savedUrl;
+    if (!loaded.apiUrl) loaded.apiUrl = savedUrl || DEFAULT_API_URL;
     loaded.exchangeRate = savedRate || DEFAULT_RATE;
     if (!Array.isArray(loaded.categories) || loaded.categories.length === 0) loaded.categories = CATEGORIES;
-    if (!Array.isArray(loaded.products) || loaded.products.length === 0) loaded.products = CATALOG_41;
+    if (!Array.isArray(loaded.products) || loaded.products.length === 0) loaded.products = CATALOG_42;
     return loaded;
   }
 
@@ -116,11 +128,11 @@ function loadState() {
     dark: false,
     role: 'OWNER',
     token: '',
-    apiUrl: savedUrl,
+    apiUrl: savedUrl || DEFAULT_API_URL,
     exchangeRate: savedRate || DEFAULT_RATE,
     orderType: 'Takeaway',
     categories: CATEGORIES,
-    products: CATALOG_41,
+    products: CATALOG_42,
     discounts: [
       { id: 1, name: 'បញ្ចុះតម្លៃសិស្ស (10%)', type: 'percent', value: 10 },
       { id: 2, name: 'យកកែវមកផ្ទាល់ (-1,000៛)', type: 'fixed_khr', value: 1000 }
@@ -142,7 +154,9 @@ function loadState() {
 }
 
 function saveLocal() {
-  if (state.apiUrl) localStorage.setItem(SAVED_URL_KEY, String(state.apiUrl).trim());
+  const urlToSave = String(state.apiUrl || DEFAULT_API_URL).trim();
+  state.apiUrl = urlToSave;
+  localStorage.setItem(SAVED_URL_KEY, urlToSave);
   if (state.exchangeRate) localStorage.setItem(SAVED_RATE_KEY, String(state.exchangeRate));
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   updateNetworkUi();
@@ -223,7 +237,7 @@ function applyRoleAccess() {
   state.role = role;
 
   const allowedTabs = role === 'CASHIER'
-    ? ['pos']
+    ? ['pos', 'sales']
     : ['sales', 'dashboard', 'menu', 'inventory', 'ai', 'settings'];
 
   const tabMap = {
@@ -241,6 +255,9 @@ function applyRoleAccess() {
     if (btn) btn.style.display = allowedTabs.includes(key) ? '' : 'none';
   });
 
+  const posOrdersCard = document.getElementById('ordersTbody')?.closest('.card');
+  if (posOrdersCard) posOrdersCard.style.display = 'none';
+
   const activeView = document.querySelector('.view.active');
   const activeKey = activeView ? activeView.id.replace('view-', '') : 'pos';
   if (!allowedTabs.includes(activeKey)) {
@@ -254,7 +271,7 @@ function switchTab(tab, btn) {
   document.getElementById('view-' + tab)?.classList.add('active');
   document.querySelectorAll('.nav-group button').forEach(b => b.classList.remove('active-tab'));
   if (btn) btn.classList.add('active-tab');
-  if ((tab === 'sales' || tab === 'dashboard') && navigator.onLine && state.apiUrl && state.token) {
+  if ((tab === 'sales' || tab === 'dashboard') && navigator.onLine && state.token) {
     pullServerBootstrap(false);
   }
   renderAll();
@@ -290,7 +307,7 @@ function loginOfflineFallback() {
 }
 
 async function callBackend(payload) {
-  const cleanUrl = String(state.apiUrl || '').trim();
+  const cleanUrl = String(state.apiUrl || DEFAULT_API_URL).trim();
   if (!cleanUrl) throw new Error('Backend API URL not configured');
   if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/i.test(cleanUrl)) {
     throw new Error('URL មិនមែនជា Link /exec ស្អាតរបស់ Google Apps Script ទេ! សូមពិនិត្យក្នុង Settings');
@@ -317,10 +334,6 @@ async function loginServer() {
     const userIdVal = String(document.getElementById('authEmail')?.value || '').trim();
     const enteredPin = String(document.getElementById('authPin')?.value || '').trim();
 
-    if (!state.apiUrl) {
-      alert('❌ សូមដាក់ Google Apps Script Web App URL (/exec) ក្នុង Settings ជាមុនសិន!');
-      return;
-    }
     if (!userIdVal) {
       alert('❌ សូមបញ្ចូល User Name!');
       return;
@@ -345,15 +358,38 @@ async function loginServer() {
   }
 }
 
+function mergeOrdersByCode_(serverOrders, localOrders, queueOrders) {
+  const map = new Map();
+  (serverOrders || []).forEach(o => {
+    const key = String(o.order_code || o.id);
+    map.set(key, { ...o, synced: true });
+  });
+  (localOrders || []).forEach(o => {
+    const key = String(o.order_code || o.id);
+    if (!map.has(key)) map.set(key, o);
+  });
+  (queueOrders || []).forEach(o => {
+    const key = String(o.order_code || o.id);
+    if (!map.has(key)) map.set(key, { ...o, synced: false });
+  });
+  return Array.from(map.values()).sort((a, b) => {
+    const ta = new Date(a.created_at || 0).getTime();
+    const tb = new Date(b.created_at || 0).getTime();
+    return tb - ta;
+  });
+}
+
 async function pullServerBootstrap(showAlert) {
   if (!navigator.onLine) {
     if (showAlert) alert('⚠️ ដាច់អ៊ីនធឺណិត');
     return;
   }
-  if (!state.apiUrl || !state.token) {
-    if (showAlert) alert('⚠️ សូមដាក់ Link /exec ក្នុង Settings ហើយចុច Server Login សិន');
+  if (!state.token) {
+    if (showAlert) alert('⚠️ សូមចុច Role ➔ Server Login សិន');
     return;
   }
+  if (isSyncing) return;
+  isSyncing = true;
   try {
     const res = await callBackend({ action: 'bootstrap' });
     const d = res.data || {};
@@ -371,13 +407,14 @@ async function pullServerBootstrap(showAlert) {
     }
     if (Array.isArray(d.discounts) && d.discounts.length) state.discounts = d.discounts;
     if (Array.isArray(d.orders)) {
-      state.orders = d.orders.map(o => ({
+      const normalizedServer = d.orders.map(o => ({
         ...o,
         synced: true,
         total_khr: o.total_khr !== undefined && o.total_khr !== '' && Number(o.total_khr) > 0
           ? Math.round(Number(o.total_khr))
           : Math.round(Number(o.total_usd || 0) * rate)
       }));
+      state.orders = mergeOrdersByCode_(normalizedServer, state.orders, state.offlineQueue);
     }
     if (Array.isArray(d.ingredients)) state.ingredients = d.ingredients;
     if (Array.isArray(d.recipes)) state.recipes = d.recipes;
@@ -395,6 +432,8 @@ async function pullServerBootstrap(showAlert) {
     if (showAlert) alert(`✅ ទាញទិន្នន័យពី Sheet បានជោគជ័យ (វិក្កយបត្រ៖ ${state.orders.length})`);
   } catch (e) {
     if (showAlert) alert('❌ ទាញទិន្នន័យបរាជ័យ៖ ' + e.message);
+  } finally {
+    isSyncing = false;
   }
 }
 
@@ -413,7 +452,7 @@ function renderProducts() {
   if (!grid) return;
 
   if (!Array.isArray(state.products) || state.products.length === 0) {
-    state.products = CATALOG_41.slice();
+    state.products = CATALOG_42.slice();
     saveLocal();
   }
 
@@ -425,13 +464,19 @@ function renderProducts() {
     return avail && matchCat && matchQ;
   });
 
-  grid.innerHTML = list.map(p => `
-    <div class="prod-card" onclick="addToCart('${p.id}')">
-      <img class="prod-img" src="${p.image_url || 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=300&q=80'}" onerror="this.style.display='none'" />
-      <div class="prod-name">${p.name}</div>
-      <div class="prod-price">${p.manual_input === 'name_and_price' ? 'បញ្ចូលឈ្មោះ & តម្លៃ (៛)' : fmtMoney(getItemKhr(p))}</div>
-    </div>
-  `).join('');
+  grid.innerHTML = list.map(p => {
+    let priceLabel = fmtMoney(getItemKhr(p));
+    if (p.manual_input === 'name_and_price') priceLabel = 'បញ្ចូលឈ្មោះ & តំលៃដោយដៃ';
+    else if (p.manual_input === 'price') priceLabel = `បញ្ចូលតំលៃដោយដៃ (គំរូ ${fmtMoney(getItemKhr(p))})`;
+
+    return `
+      <div class="prod-card" onclick="addToCart('${p.id}')">
+        <img class="prod-img" src="${p.image_url || 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=300&q=80'}" onerror="this.style.display='none'" />
+        <div class="prod-name">${p.name}</div>
+        <div class="prod-price">${priceLabel}</div>
+      </div>
+    `;
+  }).join('');
 }
 
 function addToCart(prodId) {
@@ -581,6 +626,77 @@ function renderChange() {
 
 function clearCart() { cart = []; renderCart(); }
 
+function printReceiptByOrder(o) {
+  if (!o) return;
+  const rate = Number(state.exchangeRate || DEFAULT_RATE);
+  const totalKhr = o.total_khr ? Math.round(Number(o.total_khr)) : Math.round(Number(o.total_usd || 0) * rate);
+  const subKhr = o.subtotal_khr ? Math.round(Number(o.subtotal_khr)) : totalKhr;
+  const discKhr = o.discount_khr ? Math.round(Number(o.discount_khr)) : 0;
+  const dt = o.created_at ? new Date(o.created_at).toLocaleString('km-KH') : new Date().toLocaleString('km-KH');
+
+  const linesHtml = Array.isArray(o.items) && o.items.length
+    ? o.items.map(it => {
+        const lineKhr = Math.round(Number(it.unit_price_khr || 0)) * Number(it.qty || 1);
+        const mod = [it.size, it.sugar_level].filter(Boolean).join(', ');
+        return `<div style="display:flex;justify-content:space-between;margin:4px 0;">
+          <span>${it.name}${mod ? ' (' + mod + ')' : ''} x${it.qty || 1}</span>
+          <strong>${fmtMoney(lineKhr)}</strong>
+        </div>`;
+      }).join('')
+    : `<div style="margin:4px 0;">${o.items_summary || ''}</div>`;
+
+  const win = window.open('', '_blank', 'width=360,height=600');
+  if (!win) {
+    alert('សូមអនុញ្ញាត Pop-up លើ Browser ដើម្បីបោះពុម្ពវិក្កយបត្រ!');
+    return;
+  }
+
+  win.document.write(`
+    <!doctype html>
+    <html lang="km">
+    <head>
+      <meta charset="utf-8" />
+      <title>${o.order_code || 'Receipt'}</title>
+      <style>
+        body { font-family: system-ui, "Noto Sans Khmer", sans-serif; width: 280px; margin: 0 auto; padding: 12px; color: #111; font-size: 13px; }
+        h2 { margin: 0 0 4px; text-align: center; font-size: 18px; }
+        .sub { text-align: center; font-size: 11px; color: #555; margin-bottom: 10px; }
+        hr { border: none; border-top: 1px dashed #888; margin: 8px 0; }
+        .row { display: flex; justify-content: space-between; margin: 3px 0; }
+        .total { font-size: 16px; font-weight: 800; margin-top: 6px; }
+      </style>
+    </head>
+    <body>
+      <h2>ស័ក្តិ កាហ្វេ (Sak Coffee)</h2>
+      <div class="sub">ព្រែកលៀប ភ្នំពេញ | Tel: 098 97 92 06 / 099 97 92 06</div>
+      <hr />
+      <div class="row"><span>លេខវិក្កយបត្រ៖</span><strong>${o.order_code || '-'}</strong></div>
+      <div class="row"><span>កាលបរិច្ឆេទ៖</span><span>${dt}</span></div>
+      <div class="row"><span>ប្រភេទ៖</span><span>${o.order_type || 'Takeaway'} (${o.payment_method || 'Cash'})</span></div>
+      <hr />
+      ${linesHtml}
+      <hr />
+      <div class="row"><span>សរុបរង៖</span><span>${fmtMoney(subKhr)}</span></div>
+      ${discKhr > 0 ? `<div class="row"><span>បញ្ចុះតម្លៃ៖</span><span>-${fmtMoney(discKhr)}</span></div>` : ''}
+      <div class="row total"><span>សរុបត្រូវបង់៖</span><span>${fmtMoney(totalKhr)}</span></div>
+      <hr />
+      <div class="sub">សូមអរគុណ! សូមអញ្ជើញមកពិសាម្តងទៀត</div>
+      <script>window.onload = function(){ window.print(); window.close(); };<\/script>
+    </body>
+    </html>
+  `);
+  win.document.close();
+}
+
+function reprintOrder(orderCode) {
+  const ord = state.orders.find(o => String(o.order_code) === String(orderCode));
+  if (!ord) {
+    alert('រកមិនឃើញវិក្កយបត្រនេះទេ');
+    return;
+  }
+  printReceiptByOrder(ord);
+}
+
 async function checkoutOrder(doPrint) {
   if (!cart.length) return;
   const t = calcCartTotals();
@@ -611,11 +727,7 @@ async function checkoutOrder(doPrint) {
   state.offlineQueue.push(order);
   saveLocal();
   if (doPrint) {
-    const pArea = document.getElementById('printArea');
-    if (pArea) {
-      pArea.innerHTML = `<h3>ស័ក្តិ កាហ្វេ — ${order.order_code}</h3><p>${order.items_summary}</p><strong>សរុប៖ ${fmtMoney(order.total_khr)}</strong>`;
-      window.print();
-    }
+    printReceiptByOrder(order);
   }
   cart = [];
   if (document.getElementById('cashReceived')) document.getElementById('cashReceived').value = '';
@@ -628,8 +740,8 @@ async function syncOfflineQueue(showFeedback) {
     if (showFeedback) alert('ដាច់អ៊ីនធឺណិត៖ វិក្កយបត្រត្រូវបានរក្សាទុកក្នុង Queue');
     return;
   }
-  if (!state.apiUrl || !state.token) {
-    if (showFeedback) alert('បានរក្សាទុកក្នុងម៉ាស៊ីន។ សូមភ្ជាប់ API URL និង Server Login ដើម្បីរុញចូល Google Sheets។');
+  if (!state.token) {
+    if (showFeedback) alert('បានរក្សាទុកក្នុងម៉ាស៊ីន។ សូមចុច Role ➔ Server Login ដើម្បីរុញចូល Google Sheets។');
     return;
   }
   const remaining = [];
@@ -644,8 +756,7 @@ async function syncOfflineQueue(showFeedback) {
   }
   state.offlineQueue = remaining;
   saveLocal();
-  renderOrdersTable();
-  renderSalesPage();
+  await pullServerBootstrap(false);
   if (showFeedback) alert(`ធ្វើសមកាលកម្មរួចរាល់។ នៅសល់ Queue: ${state.offlineQueue.length}`);
 }
 
@@ -693,6 +804,7 @@ function renderSalesPage() {
   tbody.innerHTML = list.length ? list.map(o => {
     const khr = o.total_khr ? Math.round(Number(o.total_khr)) : Math.round(Number(o.total_usd || 0) * rate);
     const dt = o.created_at ? new Date(o.created_at).toLocaleString('km-KH') : '-';
+    const safeCode = String(o.order_code || '').replace(/'/g, "\\'");
     return `
       <tr>
         <td><strong>${o.order_code || '-'}</strong></td>
@@ -703,9 +815,10 @@ function renderSalesPage() {
         <td>${o.payment_method || 'Cash'}</td>
         <td>${o.status || 'COMPLETED'}</td>
         <td>${o.synced ? '✅' : '⏳'}</td>
+        <td><button type="button" class="chip" onclick="reprintOrder('${safeCode}')">🖨️ Reprint</button></td>
       </tr>
     `;
-  }).join('') : '<tr><td colspan="8" style="color:var(--muted);">មិនទាន់មានទិន្នន័យប្រវត្តិលក់ទេ</td></tr>';
+  }).join('') : '<tr><td colspan="9" style="color:var(--muted);">មិនទាន់មានទិន្នន័យប្រវត្តិលក់ទេ</td></tr>';
 }
 
 function renderMenuManager() {
@@ -793,7 +906,7 @@ async function submitMenuForm(e) {
   resetMenuForm();
   renderAll();
 
-  if (navigator.onLine && state.apiUrl && state.token) {
+  if (navigator.onLine && state.token) {
     try { await callBackend({ action: 'save_product', product: prod }); } catch (err) { alert(err.message); }
   }
 }
@@ -805,7 +918,7 @@ async function toggleMenuAvail(id) {
   p.is_available = !current;
   saveLocal();
   renderAll();
-  if (navigator.onLine && state.apiUrl && state.token) {
+  if (navigator.onLine && state.token) {
     try { await callBackend({ action: 'save_product', product: p }); } catch (err) {}
   }
 }
@@ -815,7 +928,7 @@ async function deleteMenuItem(id) {
   state.products = state.products.filter(x => String(x.id) !== String(id));
   saveLocal();
   renderAll();
-  if (navigator.onLine && state.apiUrl && state.token) {
+  if (navigator.onLine && state.token) {
     try { await callBackend({ action: 'delete_product', id }); } catch (err) { alert(err.message); }
   }
 }
@@ -868,7 +981,7 @@ async function submitExpense(e) {
   saveLocal();
   renderDashboard();
   e.target.reset();
-  if (navigator.onLine && state.apiUrl && state.token) {
+  if (navigator.onLine && state.token) {
     try { await callBackend({ action: 'record_expense', ...exp }); } catch (err) {}
   }
 }
@@ -906,9 +1019,47 @@ async function adjustStockLocal(id, delta) {
   saveLocal();
   renderInventoryAndRecipes();
   renderDashboard();
-  if (navigator.onLine && state.apiUrl && state.token) {
+  if (navigator.onLine && state.token) {
     try { await callBackend({ action: 'adjust_stock', ingredient_id: id, delta_qty: delta, reason: 'Quick UI adjust' }); } catch (e) {}
   }
+}
+
+function buildLocalAiFallback_(question) {
+  const q = String(question || '').toLowerCase();
+  const rate = Number(state.exchangeRate || DEFAULT_RATE);
+  const revKhr = state.orders.reduce((s, o) => s + (o.total_khr ? Math.round(Number(o.total_khr)) : Math.round(Number(o.total_usd || 0) * rate)), 0);
+  const expKhr = state.expenses.reduce((s, e) => s + (e.amount_khr ? Math.round(Number(e.amount_khr)) : Math.round(Number(e.amount_usd || 0) * rate)), 0);
+  const netKhr = revKhr - expKhr;
+
+  if (q.includes('លក់ដាច់') || q.includes('top') || q.includes('best')) {
+    const counts = {};
+    state.orders.forEach(o => {
+      String(o.items_summary || '').split(',').forEach(part => {
+        const clean = part.trim();
+        if (!clean) return;
+        const m = clean.match(/^(.*?)\s*x(\d+)$/i);
+        const itemName = m ? m[1].trim() : clean;
+        const qty = m ? Number(m[2]) : 1;
+        counts[itemName] = (counts[itemName] || 0) + qty;
+      });
+    });
+    const ranked = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    return ranked.length
+      ? ['🏆 មុខទំនិញលក់ដាច់ជាងគេ (Top 5):', ...ranked.map(([n, c], i) => `${i + 1}. ${n} — ${c}`)].join('\n')
+      : '🏆 មិនទាន់មានទិន្នន័យមុខទំនិញលក់ចេញនៅឡើយទេ។';
+  }
+
+  if (q.includes('ស្តុក') || q.includes('stock')) {
+    return ['📦 ស្ថានភាពស្តុក:', ...state.ingredients.map(i => `• ${i.name}: ${i.stock_qty} ${i.unit} (អប្បបរមា ${i.min_stock_qty})`)].join('\n');
+  }
+
+  return [
+    `🤖 ជំនួយការ AI — ស័ក្តិ កាហ្វេ`,
+    `• វិក្កយបត្រសរុប៖ ${state.orders.length}`,
+    `• ចំណូលសរុប៖ ${fmtMoney(revKhr)}`,
+    `• ចំណាយសរុប៖ ${fmtMoney(expKhr)}`,
+    `• ចំណូលសុទ្ធ៖ ${fmtMoney(netKhr)}`
+  ].join('\n');
 }
 
 async function askAiPreset(q) {
@@ -926,25 +1077,50 @@ async function submitAiPrompt(e) {
 async function runAiQuestion(question) {
   const box = document.getElementById('aiReplyBox');
   if (!box) return;
-  box.textContent = '⏳ AI កំពុងវិភាគទិន្នន័យ...';
-  const rate = Number(state.exchangeRate || DEFAULT_RATE);
-  const localRevKhr = state.orders.reduce((s, o) => s + (o.total_khr ? Number(o.total_khr) : Math.round(Number(o.total_usd || 0) * rate)), 0);
+  box.textContent = '⏳ ជំនួយការ AI កំពុងវិភាគទិន្នន័យ...';
 
-  if (navigator.onLine && state.apiUrl && state.token) {
+  if (navigator.onLine && state.token) {
     try {
       const res = await callBackend({ action: 'ai_chat', message: question });
       box.textContent = res.reply;
       return;
     } catch (e) {
-      box.textContent = `បញ្ហា AI Server៖ ${e.message}\n\nសង្ខេបក្នុងម៉ាស៊ីន៖ វិក្កយបត្រ ${state.orders.length} | ចំណូល ${fmtMoney(localRevKhr)}`;
+      box.textContent = `បញ្ហា Server៖ ${e.message}\n\n` + buildLocalAiFallback_(question);
       return;
     }
   }
-  box.textContent = `របៀប Offline៖ វិក្កយបត្រសរុប ${state.orders.length} | ចំណូល ${fmtMoney(localRevKhr)}`;
+  box.textContent = buildLocalAiFallback_(question);
+}
+
+function toggleAiDrawer() {
+  const el = document.getElementById('aiDrawer');
+  if (!el) return;
+  el.style.display = el.style.display === 'none' ? 'block' : 'none';
+}
+
+async function runDrawerAi(question) {
+  const q = String(question || '').trim();
+  const replyEl = document.getElementById('aiDrawerReply');
+  const inpEl = document.getElementById('aiDrawerInput');
+  if (!q || !replyEl) return;
+  if (inpEl) inpEl.value = '';
+  replyEl.textContent = '⏳ ជំនួយការ AI កំពុងពិនិត្យទិន្នន័យ...';
+
+  if (navigator.onLine && state.token) {
+    try {
+      const res = await callBackend({ action: 'ai_chat', message: q });
+      replyEl.textContent = res.reply;
+      return;
+    } catch (e) {
+      replyEl.textContent = `បញ្ហា Server៖ ${e.message}\n\n` + buildLocalAiFallback_(q);
+      return;
+    }
+  }
+  replyEl.textContent = buildLocalAiFallback_(q);
 }
 
 async function triggerTelegramReport() {
-  if (!navigator.onLine || !state.apiUrl || !state.token) {
+  if (!navigator.onLine || !state.token) {
     alert('សូមភ្ជាប់អ៊ីនធឺណិត និង Login ជា OWNER ដើម្បីផ្ញើរបាយការណ៍ទៅ Telegram។');
     return;
   }
@@ -957,7 +1133,7 @@ async function triggerTelegramReport() {
 }
 
 function saveConfig() {
-  state.apiUrl = String(document.getElementById('cfgApiUrl')?.value || '').trim();
+  state.apiUrl = String(document.getElementById('cfgApiUrl')?.value || DEFAULT_API_URL).trim();
   state.exchangeRate = Number(document.getElementById('cfgRate')?.value || DEFAULT_RATE);
   saveLocal();
   renderAll();
@@ -1001,7 +1177,7 @@ function restoreBackupJson(e) {
 function renderAll() {
   applyLanguage();
   applyRoleAccess();
-  if (document.getElementById('cfgApiUrl')) document.getElementById('cfgApiUrl').value = state.apiUrl || '';
+  if (document.getElementById('cfgApiUrl')) document.getElementById('cfgApiUrl').value = state.apiUrl || DEFAULT_API_URL;
   if (document.getElementById('cfgRate')) document.getElementById('cfgRate').value = state.exchangeRate || DEFAULT_RATE;
   updateNetworkUi();
   renderCategories();
@@ -1013,6 +1189,21 @@ function renderAll() {
   renderDashboard();
   renderInventoryAndRecipes();
 }
+
+window.addEventListener('storage', (e) => {
+  if (e.key === STORAGE_KEY && e.newValue) {
+    try {
+      state = JSON.parse(e.newValue);
+      renderAll();
+    } catch (err) {}
+  }
+});
+
+setInterval(() => {
+  if (navigator.onLine && state.token && !document.hidden) {
+    pullServerBootstrap(false);
+  }
+}, 8000);
 
 window.addEventListener('online', () => { updateNetworkUi(); syncOfflineQueue(false); });
 window.addEventListener('offline', updateNetworkUi);
