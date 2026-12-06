@@ -1,550 +1,456 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="km">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>ស័ក្តិ កាហ្វេ (Sak Coffee) - Smart POS</title>
-<link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
-<style>
-  :root {
-    --nav-bg: #2c3e50;
-    --primary: #4a89dc;
-    --primary-dark: #3b73c4;
-    --success: #27ae60;
-    --danger: #e74c3c;
-    --warning: #f39c12;
-    --bg: #f1f4f8;
-    --card: #ffffff;
-    --text: #1f2937;
-    --muted: #6b7280;
-    --border: #e5e7eb;
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Kantumruy Pro', system-ui, sans-serif; }
-  body { background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
-
-  .topbar {
-    background: var(--nav-bg); color: #fff; min-height: 56px; padding: 6px 16px; gap: 8px; flex-wrap: wrap;
-    display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.15);
-  }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; }
-  .brand-badge { background: var(--warning); color: #111; font-size: 11px; padding: 2px 8px; border-radius: 99px; font-weight: 700; }
-  .nav-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
-  .nav-btn {
-    background: transparent; color: #cbd5e1; border: none; padding: 8px 14px;
-    border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 600; transition: .15s;
-  }
-  .nav-btn:hover { background: rgba(255,255,255,0.1); color: #fff; }
-  .nav-btn.active { background: var(--primary); color: #fff; }
-  .sync-pill {
-    font-size: 12px; padding: 5px 10px; border-radius: 99px; background: rgba(255,255,255,0.12);
-    display: flex; align-items: center; gap: 6px; cursor: pointer;
-  }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: #9ca3af; }
-  .dot.online { background: #2ecc71; }
-  .dot.pending { background: #f1c40f; }
-
-  .view { display: none; flex: 1; overflow: hidden; }
-  .view.active { display: flex; }
-
-  .pos-left {
-    width: 42%; min-width: 360px; max-width: 520px; background: var(--card);
-    border-right: 1px solid var(--border); display: flex; flex-direction: column;
-  }
-  .pos-right { flex: 1; display: flex; flex-direction: column; overflow: hidden; padding: 12px; gap: 10px; }
-
-  .cart-header {
-    background: var(--primary); color: #fff; padding: 10px 14px;
-    display: grid; grid-template-columns: 1fr 86px 68px 34px; font-size: 13px; font-weight: 600;
-  }
-  .cart-list { flex: 1; overflow-y: auto; }
-  .cart-empty { text-align: center; padding: 48px 16px; color: var(--muted); font-size: 14px; }
-  .cart-row { border-bottom: 1px solid var(--border); }
-  .cart-row-main {
-    display: grid; grid-template-columns: 1fr 86px 68px 34px; align-items: center;
-    padding: 10px 14px; cursor: pointer; transition: background .12s; gap: 4px;
-  }
-  .inline-qty { display: flex; align-items: center; justify-content: center; gap: 4px; }
-  .inline-qty button {
-    width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--border);
-    background: #f8fafc; font-weight: 700; cursor: pointer; font-size: 14px; line-height: 1;
-  }
-  .inline-qty button:hover { background: #e2e8f0; }
-  .btn-x {
-    width: 26px; height: 26px; border-radius: 6px; border: none; background: #fee2e2;
-    color: var(--danger); font-weight: 700; cursor: pointer; font-size: 13px;
-    display: inline-flex; align-items: center; justify-content: center;
-  }
-  .btn-x:hover { background: var(--danger); color: #fff; }
-  .cart-row-main:hover { background: #f8fafc; }
-  .cart-item-name { font-weight: 600; font-size: 14px; }
-  .cart-item-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
-  .cart-mod {
-    background: #f8fafc; padding: 10px 14px; border-top: 1px dashed var(--border);
-    display: none; flex-direction: column; gap: 8px;
-  }
-  .cart-row.expanded .cart-mod { display: flex; }
-  .mod-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; }
-  .mod-label { width: 58px; font-weight: 600; color: var(--muted); }
-  .chip {
-    border: 1px solid var(--border); background: #fff; padding: 4px 10px;
-    border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 500;
-  }
-  .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
-  .qty-btn {
-    width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--border);
-    background: #fff; font-weight: 700; cursor: pointer;
-  }
-
-  .cart-footer { border-top: 2px solid var(--border); padding: 12px 14px; background: #fafbfc; display: flex; flex-direction: column; gap: 8px; }
-  .discount-bar { display: flex; gap: 8px; align-items: center; }
-  .discount-bar select, .discount-bar input {
-    padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; background: #fff;
-  }
-  .discount-bar select { flex: 1; }
-  .totals-line { display: flex; justify-content: space-between; font-size: 14px; color: var(--muted); }
-  .totals-grand { display: flex; justify-content: space-between; font-size: 20px; font-weight: 700; color: var(--nav-bg); }
-  .totals-khr { text-align: right; font-size: 13px; font-weight: 600; color: var(--primary-dark); }
-  .cart-actions { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; margin-top: 4px; }
-
-  .btn {
-    border: none; border-radius: 8px; padding: 10px 14px; font-size: 14px; font-weight: 600;
-    cursor: pointer; transition: .15s; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  }
-  .btn-primary { background: var(--primary); color: #fff; }
-  .btn-primary:hover { background: var(--primary-dark); }
-  .btn-success { background: var(--success); color: #fff; }
-  .btn-success:hover { filter: brightness(0.95); }
-  .btn-danger { background: var(--danger); color: #fff; }
-  .btn-light { background: #e5e7eb; color: var(--text); }
-  .btn-sm { padding: 6px 10px; font-size: 12px; }
-
-  .search-cats { display: flex; flex-direction: column; gap: 8px; }
-  .search-input {
-    width: 100%; padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px;
-    font-size: 14px; background: #fff;
-  }
-  .cat-bar { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
-  .cat-btn {
-    border: none; padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: 600;
-    cursor: pointer; white-space: nowrap; background: #fff; color: var(--text);
-    box-shadow: 0 1px 2px rgba(0,0,0,0.06);
-  }
-  .cat-btn.active { background: var(--nav-bg); color: #fff; }
-  .product-grid {
-    flex: 1; overflow-y: auto; display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
-    gap: 10px; align-content: start; padding-bottom: 16px;
-  }
-  .prod-card {
-    background: #fff; border-radius: 12px; padding: 12px 10px; cursor: pointer;
-    border: 1px solid var(--border); position: relative; transition: transform .1s, box-shadow .1s;
-    display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px;
-  }
-  .prod-card:active { transform: scale(0.97); }
-  .prod-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.08); border-color: var(--primary); }
-  .prod-card.soldout { opacity: 0.45; pointer-events: none; }
-  .prod-img { width: 88px; height: 88px; border-radius: 12px; object-fit: cover; background: #f3f4f6; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
-  .prod-name { font-size: 13px; font-weight: 600; line-height: 1.3; }
-  .prod-price { font-size: 14px; font-weight: 700; color: var(--primary-dark); }
-  .prod-badge {
-    position: absolute; top: 8px; right: 8px; background: var(--danger); color: #fff;
-    width: 24px; height: 24px; border-radius: 50%; font-size: 12px; font-weight: 700;
-    display: flex; align-items: center; justify-content: center;
-  }
-
-  .page-wrap { flex: 1; overflow-y: auto; padding: 18px; max-width: 1280px; width: 100%; margin: 0 auto; }
-  .card { background: #fff; border-radius: 12px; padding: 16px; border: 1px solid var(--border); margin-bottom: 16px; }
-  .card-title { font-size: 16px; font-weight: 700; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
-  table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
-  table.tbl th, table.tbl td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; }
-  table.tbl th { background: #f8fafc; font-weight: 700; color: var(--muted); }
-  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 16px; }
-  .kpi { background: #fff; border-radius: 12px; padding: 14px; border: 1px solid var(--border); }
-  .kpi-label { font-size: 12px; color: var(--muted); }
-  .kpi-val { font-size: 22px; font-weight: 700; color: var(--nav-bg); margin-top: 4px; }
-  .kpi-sub { font-size: 12px; color: var(--success); margin-top: 2px; }
-
-  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
-  .field { display: flex; flex-direction: column; gap: 4px; }
-  .field label { font-size: 12px; font-weight: 600; color: var(--muted); }
-  .field input, .field select, .field textarea {
-    padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px;
-  }
-
-  .modal-bg {
-    position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: none;
-    align-items: center; justify-content: center; z-index: 100; padding: 16px;
-  }
-  .modal-bg.open { display: flex; }
-  .modal { background: #fff; border-radius: 14px; width: 100%; max-width: 880px; max-height: 92vh; overflow-y: auto; padding: 20px; }
-  .checkout-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
-  .pay-btn {
-    border: 2px solid var(--border); background: #fff; border-radius: 10px; padding: 12px 8px;
-    cursor: pointer; font-weight: 700; font-size: 13px; text-align: center;
-  }
-  .pay-btn.active { border-color: var(--primary); background: #eff6ff; color: var(--primary-dark); }
-  .numpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .num-btn {
-    padding: 14px; font-size: 18px; font-weight: 700; border: 1px solid var(--border);
-    background: #f8fafc; border-radius: 10px; cursor: pointer;
-  }
-  .num-btn:active { background: #e2e8f0; }
-  .quick-cash { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 8px; }
-  .bar-chart { display: flex; align-items: flex-end; gap: 8px; height: 180px; padding-top: 20px; }
-  .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
-  .bar-fill { width: 100%; background: var(--primary); border-radius: 6px 6px 0 0; min-height: 2px; transition: height .3s; }
-  .bar-lbl { font-size: 11px; color: var(--muted); }
-  .bar-val { font-size: 10px; font-weight: 700; }
-
-  #receipt-print { display: none; }
-  @media print {
-    body * { visibility: hidden; }
-    #receipt-print, #receipt-print * { visibility: visible; }
-    #receipt-print {
-      display: block !important; position: fixed; left: 0; top: 0; width: 76mm;
-      font-family: 'Kantumruy Pro', monospace; font-size: 12px; color: #000; padding: 4mm;
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#493326" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>ស័ក្តិ កាហ្វេ (Sak Coffee) – AI Smart Café System</title>
+  <style>
+    :root {
+      --bg: #f6efe6;
+      --surface: #ffffff;
+      --surface-2: #efe5d8;
+      --espresso: #3b261d;
+      --espresso-dark: #241610;
+      --gold: #c59b27;
+      --text: #2c1c14;
+      --muted: #6e584b;
+      --border: #dfd1be;
+      --danger: #b91c1c;
     }
-  }
-  @media (max-width: 900px) {
-    .checkout-grid { grid-template-columns: 1fr; }
-    .pos-left { width: 46%; min-width: 280px; }
-  }
-</style>
+    body.dark {
+      --bg: #16100d;
+      --surface: #221813;
+      --surface-2: #2d2019;
+      --espresso: #4b3124;
+      --espresso-dark: #120b08;
+      --gold: #dfb33b;
+      --text: #f6efe6;
+      --muted: #cbb9a8;
+      --border: #3d2c23;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Noto Sans Khmer", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      background: linear-gradient(90deg, var(--espresso-dark), var(--espresso));
+      color: #fff8ee;
+      padding: 12px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px solid var(--gold);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-badge {
+      background: var(--gold);
+      color: #1c120b;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+    }
+    .nav-group, .top-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    button, input, select, textarea {
+      font-family: inherit;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      font-size: 14px;
+    }
+    input, select, textarea {
+      background: var(--surface);
+      color: var(--text);
+      padding: 8px 11px;
+    }
+    button {
+      cursor: pointer;
+      padding: 8px 13px;
+      font-weight: 600;
+      background: var(--surface-2);
+      color: var(--text);
+      transition: transform .08s ease;
+    }
+    button:active { transform: scale(0.98); }
+    button.primary, button.active-tab { background: var(--gold); color: #1b1209; border-color: var(--gold); }
+    button.danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+    button.ghost-light { background: rgba(255,255,255,0.12); color: #fff8ee; border-color: rgba(255,255,255,0.22); }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      background: rgba(255,255,255,0.12);
+      color: #fff8ee;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; }
+    .dot.offline { background: #f59e0b; }
+    main { max-width: 1380px; margin: 0 auto; padding: 16px; }
+    .view { display: none; }
+    .view.active { display: block; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.05);
+    }
+    .grid-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+    .kpi { background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+    .kpi .label { font-size: 12px; color: var(--muted); }
+    .kpi .val { font-size: 22px; font-weight: 800; margin-top: 4px; }
+    .kpi .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .pos-layout { display: grid; grid-template-columns: 1.65fr 1fr; gap: 14px; align-items: start; }
+    @media (max-width: 920px) { .pos-layout { grid-template-columns: 1fr; } }
+    .cat-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .prod-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 10px; }
+    .prod-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .prod-card:hover { border-color: var(--gold); }
+    .prod-img { width: 100%; height: 88px; object-fit: cover; border-radius: 10px; background: var(--surface); }
+    .prod-name { font-weight: 700; font-size: 14px; line-height: 1.3; }
+    .prod-price { font-size: 13px; color: var(--gold); font-weight: 700; }
+    .cart-item { border-bottom: 1px dashed var(--border); padding: 10px 0; display: flex; flex-direction: column; gap: 6px; }
+    .cart-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .mod-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; font-size: 12px; }
+    .chip { padding: 5px 10px; font-size: 12px; border-radius: 8px; }
+    .chip.on { background: var(--espresso); color: #fff; border-color: var(--espresso); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: var(--surface-2); font-weight: 700; }
+    .table-wrap { overflow-x: auto; }
+    .kds-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+    .kds-card { border: 1px solid var(--border); border-left: 5px solid var(--gold); border-radius: 14px; padding: 12px; background: var(--surface-2); }
+    .banner-warn { background: #fff7ed; color: #9a3412; border: 1px solid #fdba74; padding: 10px 14px; border-radius: 12px; margin-bottom: 12px; }
+    .banner-ok { background: #f0fdf4; color: #166534; border: 1px solid #86efac; padding: 10px 14px; border-radius: 12px; margin-bottom: 12px; }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.55);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 60;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; max-width: 460px; width: 100%; padding: 20px; }
+    .row-flex { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .grow { flex: 1; min-width: 180px; }
+    pre.ai-out { background: var(--surface-2); padding: 12px; border-radius: 12px; white-space: pre-wrap; line-height: 1.55; margin: 10px 0 0; }
+  </style>
 </head>
 <body>
-
-<header class="topbar">
-  <div class="brand">
-    <span>☕ ស័ក្តិ កាហ្វេ (Sak Coffee)</span>
-    <span class="brand-badge">SKOY</span>
-  </div>
-  <nav class="nav-tabs">
-    <button class="nav-btn active" onclick="switchView('pos', this)">🛒 លក់ (POS)</button>
-    <button class="nav-btn" onclick="switchView('orders', this)">🧾 ប្រវត្តិលក់</button>
-    <button class="nav-btn" onclick="switchView('menu', this)">📋 ម៉ឺនុយ</button>
-    <button class="nav-btn" onclick="switchView('reports', this)">📊 របាយការណ៍</button>
-    <button class="nav-btn" onclick="switchView('settings', this)">⚙️ កំណត់</button>
-  </nav>
-  <div style="display:flex;align-items:center;gap:8px;">
-    <button type="button" class="nav-btn" style="padding:6px 12px;font-size:13px;background:#f59e0b;color:#111;font-weight:700;" onclick="lockPosSession()" title="ចាក់សោ Login ភ្លាមៗ">🔒 ចាក់សោ</button>
-    <div class="sync-pill" onclick="syncAllNow()" title="ចុចដើម្បី Sync ទៅ Google Sheets">
-      <span class="dot" id="syncDot"></span>
-      <span id="syncText">Offline</span>
+  <header>
+    <div class="brand">
+      <div>
+        <strong id="uiShopTitle">ស័ក្តិ កាហ្វេ (Sak Coffee)</strong>
+        <span class="brand-badge">AI • ៛</span>
+      </div>
+      <span class="status-pill">
+        <span id="netDot" class="dot"></span>
+        <span id="netStatusText">Online</span>
+        <span id="queueBadge">• Queue: 0</span>
+      </span>
     </div>
-  </div>
-</header>
 
-<!-- VIEW 1: POS -->
-<section id="view-pos" class="view active">
-  <div class="pos-left">
-    <div class="cart-header">
-      <div>ទំនិញ</div>
-      <div style="text-align:center;">ចំនួន</div>
-      <div style="text-align:right;">សរុប</div>
-      <div style="text-align:center;">លុប</div>
+    <div class="nav-group">
+      <button id="tab-pos" class="ghost-light active-tab" onclick="switchTab('pos', this)">POS</button>
+      <button id="tab-menu" class="ghost-light" onclick="switchTab('menu', this)">Menu</button>
+      <button id="tab-kds" class="ghost-light" onclick="switchTab('kds', this)">Barista KDS</button>
+      <button id="tab-dashboard" class="ghost-light" onclick="switchTab('dashboard', this)">Owner & Finance</button>
+      <button id="tab-inventory" class="ghost-light" onclick="switchTab('inventory', this)">Inventory & Recipes</button>
+      <button id="tab-ai" class="ghost-light" onclick="switchTab('ai', this)">AI Agent</button>
+      <button id="tab-settings" class="ghost-light" onclick="switchTab('settings', this)">Settings</button>
     </div>
-    <div class="cart-list" id="cartList"></div>
-    <div class="cart-footer">
-      <div class="discount-bar">
-        <select id="discountSelect" onchange="renderCart()"></select>
-        <input type="number" id="customDiscount" placeholder="បញ្ចុះ ($)" step="0.25" min="0" style="width:95px; display:none;" oninput="renderCart()">
-        <select id="orderTypeSelect" style="width:110px;">
-          <option value="Takeaway">ខ្ចប់ (Takeaway)</option>
-          <option value="Dine-in">ញ៉ាំក្នុងហាង</option>
+
+    <div class="top-controls">
+      <button id="btnLang" class="ghost-light" onclick="toggleLang()">ខ្មែរ / EN</button>
+      <button id="btnSyncNow" class="primary" onclick="syncOfflineQueue(true)">Sync</button>
+      <button id="btnAuth" class="ghost-light" onclick="openAuthModal()">Role</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="alertBanner"></div>
+
+    <!-- CASHIER POS -->
+    <section id="view-pos" class="view active">
+      <div class="pos-layout">
+        <div class="card">
+          <div class="row-flex" style="margin-bottom:10px;">
+            <input id="searchInput" class="grow" placeholder="ស្វែងរកមុខទំនិញ... / Search..." oninput="renderProducts()" />
+            <select id="orderType" onchange="state.orderType = this.value; saveLocal();">
+              <option value="Dine-in">ញ៉ាំនៅហាង (Dine-in)</option>
+              <option value="Takeaway" selected>ខ្ចប់យកទៅ (Takeaway)</option>
+            </select>
+          </div>
+          <div id="catBar" class="cat-bar"></div>
+          <div id="productGrid" class="prod-grid"></div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0;" id="uiCartTitle">កន្ត្រកទំនិញ (៛)</h3>
+          <div id="cartList"></div>
+          <hr style="border:none;border-top:1px solid var(--border);margin:12px 0;" />
+          <div class="row-flex">
+            <select id="discountSelect" class="grow" onchange="renderCart()"></select>
+            <input id="customDiscInput" type="number" min="0" step="100" placeholder="បញ្ចុះ (៛)" style="width:110px;display:none;" oninput="renderCart()" />
+          </div>
+          <div style="margin-top:10px;font-size:14px;">
+            <div class="row-flex" style="justify-content:space-between;"><span>សរុបរង</span><strong id="uiSub">0 ៛</strong></div>
+            <div class="row-flex" style="justify-content:space-between;"><span>បញ្ចុះតម្លៃ</span><strong id="uiDisc">-0 ៛</strong></div>
+            <div class="row-flex" style="justify-content:space-between;font-size:18px;margin-top:4px;"><span>សរុបត្រូវបង់</span><strong id="uiTotal">0 ៛</strong></div>
+          </div>
+          <div class="row-flex" style="margin-top:10px;">
+            <select id="payMethod" class="grow">
+              <option value="Cash">សាច់ប្រាក់ (Cash)</option>
+              <option value="KHQR">KHQR</option>
+            </select>
+            <input id="cashReceived" type="number" min="0" step="100" placeholder="ប្រាក់ទទួល (៛)" style="width:140px;" oninput="renderChange()" />
+          </div>
+          <div class="row-flex" style="margin-top:6px;">
+            <button type="button" class="chip" onclick="setQuickKhr(5000)">5,000៛</button>
+            <button type="button" class="chip" onclick="setQuickKhr(10000)">10,000៛</button>
+            <button type="button" class="chip" onclick="setQuickKhr(20000)">20,000៛</button>
+            <button type="button" class="chip" onclick="setQuickKhr(50000)">50,000៛</button>
+          </div>
+          <div style="margin-top:8px;font-size:14px;color:var(--muted);">
+            ប្រាក់អាប់៖ <strong id="uiChange">0 ៛</strong>
+          </div>
+          <div class="row-flex" style="margin-top:12px;">
+            <button class="primary grow" onclick="checkoutOrder(false)">គិតលុយ & រក្សាទុក</button>
+            <button onclick="checkoutOrder(true)">Print</button>
+            <button onclick="clearCart()">Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row-flex" style="justify-content:space-between;margin-bottom:8px;">
+          <h3 style="margin:0;" id="uiTodayOrdersTitle">ប្រវត្តិលក់ថ្ងៃនេះ (៛)</h3>
+          <button onclick="exportOrdersCsv()">Export CSV</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Time</th>
+                <th>Items</th>
+                <th>Total (៛)</th>
+                <th>Payment</th>
+                <th>Status</th>
+                <th>Sync</th>
+              </tr>
+            </thead>
+            <tbody id="ordersTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- MENU MANAGER -->
+    <section id="view-menu" class="view">
+      <div class="card">
+        <h3 style="margin-top:0;">បន្ថែម / កែម៉ឺនុយ (លុយរៀល ៛)</h3>
+        <form id="menuForm" class="row-flex" onsubmit="submitMenuForm(event)">
+          <input id="menuEditId" type="hidden" />
+          <input id="menuName" class="grow" placeholder="ឈ្មោះមុខទំនិញ" required />
+          <select id="menuCat"></select>
+          <input id="menuPrice" type="number" min="0" step="100" placeholder="តម្លៃលក់ (៛)" style="width:135px;" required />
+          <input id="menuCost" type="number" min="0" step="100" placeholder="ថ្លៃដើម (៛)" style="width:135px;" />
+          <select id="menuManual">
+            <option value="">តម្លៃធម្មតា</option>
+            <option value="price">វាយតម្លៃផ្ទាល់ (៛)</option>
+            <option value="name_and_price">វាយឈ្មោះ & តម្លៃផ្ទាល់</option>
+          </select>
+          <label style="font-size:13px;"><input id="menuSweetIce" type="checkbox" checked /> Size/Sugar</label>
+          <label style="font-size:13px;"><input id="menuAvail" type="checkbox" checked /> មានលក់</label>
+          <button class="primary" type="submit">Save Menu</button>
+          <button type="button" onclick="resetMenuForm()">Reset</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;">បញ្ជីម៉ឺនុយទាំងអស់</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Category</th>
+                <th>Price (៛)</th>
+                <th>Cost (៛)</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="menuTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- BARISTA KDS -->
+    <section id="view-kds" class="view">
+      <div class="card">
+        <div class="row-flex" style="justify-content:space-between;margin-bottom:10px;">
+          <h3 style="margin:0;">Barista / Kitchen Display</h3>
+          <div class="row-flex">
+            <button onclick="toggleKdsSound()">🔔 Sound: <span id="kdsSoundState">ON</span></button>
+            <button onclick="pullServerBootstrap(true)">Refresh Queue</button>
+          </div>
+        </div>
+        <div id="kdsBoard" class="kds-grid"></div>
+      </div>
+    </section>
+
+    <!-- OWNER DASHBOARD & FINANCE -->
+    <section id="view-dashboard" class="view">
+      <div class="card">
+        <div class="row-flex" style="justify-content:space-between;margin-bottom:12px;">
+          <h3 style="margin:0;">Owner Dashboard & Financial P&L (៛)</h3>
+          <div class="row-flex">
+            <input id="filterDate" type="date" onchange="renderDashboard()" />
+            <button onclick="filterDate.value='';renderDashboard();">All Dates</button>
+            <button class="primary" onclick="triggerTelegramReport()">Send Telegram Report</button>
+          </div>
+        </div>
+        <div id="kpiGrid" class="grid-kpi"></div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;">កត់ចំណាយហាង (៛)</h3>
+        <form id="expenseForm" class="row-flex" onsubmit="submitExpense(event)">
+          <input id="expCat" placeholder="ប្រភេទចំណាយ (ឧ. ទឹកកក, ភ្លើង)" required />
+          <input id="expDesc" class="grow" placeholder="បរិយាយ" required />
+          <input id="expAmt" type="number" min="100" step="100" placeholder="ចំនួនទឹកប្រាក់ (៛)" required />
+          <button class="primary" type="submit">Add Expense</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- INVENTORY & RECIPES -->
+    <section id="view-inventory" class="view">
+      <div class="card">
+        <h3 style="margin-top:0;">Ingredient Inventory & Stock Adjustment</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Ingredient</th>
+                <th>Stock</th>
+                <th>Unit</th>
+                <th>Min</th>
+                <th>Unit Cost (៛)</th>
+                <th>Adjust (+ / -)</th>
+              </tr>
+            </thead>
+            <tbody id="invTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;">Recipe BOM</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Product ID</th>
+                <th>Size</th>
+                <th>Ingredient ID</th>
+                <th>Qty Required</th>
+              </tr>
+            </thead>
+            <tbody id="recipeTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SAK AI AGENT -->
+    <section id="view-ai" class="view">
+      <div class="card">
+        <h3 style="margin-top:0;">SAK AI Agent (លុយរៀល ៛ • ថ្ងៃនេះ / ម្សិលមិញ / ខែមុន / ប៉ាន់ស្មាន)</h3>
+        <div class="row-flex" style="margin-bottom:10px;">
+          <button type="button" class="chip" onclick="askAiPreset('សង្ខេបការលក់ ចំណាយ និងចំណូលសុទ្ធថ្ងៃនេះ ជាលុយរៀល')">📅 ថ្ងៃនេះ</button>
+          <button type="button" class="chip" onclick="askAiPreset('តើថ្ងៃម្សិលមិញលក់បានប៉ុន្មានរៀល ចំណាយប៉ុន្មាន និងចំណូលសុទ្ធប៉ុន្មាន?')">⏪ ថ្ងៃម្សិលមិញ</button>
+          <button type="button" class="chip" onclick="askAiPreset('តើខែមុនលក់បានសរុបប៉ុន្មានរៀល និងចំណូលសុទ្ធប៉ុន្មាន?')">🗓️ ខែមុន</button>
+          <button type="button" class="chip" onclick="askAiPreset('ប៉ាន់ស្មានការលក់សម្រាប់ ១ ថ្ងៃ និង ៧ ថ្ងៃខាងមុខ ជាលុយរៀល ដោយបញ្ជាក់ច្បាស់ថាជាការប៉ាន់ស្មាន')">🔮 ប៉ាន់ស្មានទៅថ្ងៃមុខ</button>
+          <button type="button" class="chip" onclick="askAiPreset('តើមុខទំនិញណាខ្លះលក់ដាច់ជាងគេ?')">🏆 មុខលក់ដាច់</button>
+          <button type="button" class="chip" onclick="askAiPreset('ផ្ទៀងផ្ទាត់ស្តុកវត្ថុធាតុដើមទាំងអស់ តើវត្ថុណាទាប ឬអស់ស្តុក ហើយគួរទិញចូលប៉ុន្មាន?')">⚠️ ស្តុក</button>
+        </div>
+        <form id="aiForm" class="row-flex" onsubmit="submitAiPrompt(event)">
+          <input id="aiPromptInput" class="grow" placeholder="សួរ AI ពីការលក់ថ្ងៃនេះ ថ្ងៃម្សិលមិញ ខែមុន ឬការប៉ាន់ស្មាន..." required />
+          <button class="primary" type="submit">Ask AI</button>
+        </form>
+        <div id="aiReplyBox" class="ai-out">ចុចប៊ូតុងពេលវេលាខាងលើ ឬវាយសំណួរដើម្បីឱ្យ AI វិភាគទិន្នន័យជាលុយរៀល (៛)។</div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="view-settings" class="view">
+      <div class="card">
+        <h3 style="margin-top:0;">Backend API & Exchange Rate Configuration</h3>
+        <div class="row-flex" style="margin-bottom:10px;">
+          <input id="cfgApiUrl" class="grow" placeholder="Google Apps Script Web App URL (/exec)" />
+          <input id="cfgRate" type="number" value="4000" style="width:120px;" />
+          <button class="primary" onclick="saveConfig()">Save Config</button>
+        </div>
+        <div class="row-flex">
+          <button onclick="exportBackupJson()">Backup JSON</button>
+          <label class="chip" style="cursor:pointer;">
+            Restore JSON <input type="file" accept=".json" style="display:none;" onchange="restoreBackupJson(event)" />
+          </label>
+          <button onclick="toggleTheme()">Dark / Light Mode</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="authModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h3 style="margin-top:0;">Sign In / Switch Role</h3>
+      <p style="font-size:13px;color:var(--muted);">
+        Sign in against Google Sheets <code>users</code> (OWNER / CASHIER / BARISTA) or use local offline session.
+      </p>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <input id="authEmail" placeholder="Email (e.g. owner@sakcoffee.local)" />
+        <input id="authPin" type="password" placeholder="PIN Code" />
+        <select id="authOfflineRole">
+          <option value="CASHIER">Offline Mode: CASHIER (POS)</option>
+          <option value="BARISTA">Offline Mode: BARISTA (KDS)</option>
+          <option value="OWNER">Offline Mode: OWNER (Full)</option>
         </select>
-      </div>
-      <div class="totals-line"><span>សរុបរង (Subtotal)</span><span id="sumSubtotal">$0.00</span></div>
-      <div class="totals-line"><span>បញ្ចុះតម្លៃ (Discount)</span><span id="sumDiscount" style="color:var(--danger);">-$0.00</span></div>
-      <div class="totals-grand"><span>ត្រូវបង់ (Total)</span><span id="sumTotal">$0.00</span></div>
-      <div class="totals-khr" id="sumKhr">0 ៛</div>
-      <div id="heldOrdersBar" style="display:none; gap:6px; flex-wrap:wrap; padding-top:2px;"></div>
-      <div class="cart-actions" style="grid-template-columns: 1fr 1fr 1.6fr;">
-        <button class="btn btn-light" onclick="clearCart()">🗑️ សម្អាត</button>
-        <button class="btn" style="background:#f59e0b; color:#111;" onclick="holdCurrentOrder()">⏸️ ផ្អាកទុក</button>
-        <button class="btn btn-success" onclick="openCheckout()">💳 គិតលុយ</button>
+        <div class="row-flex">
+          <button class="primary grow" onclick="loginServer()">Server Login</button>
+          <button class="grow" onclick="loginOfflineFallback()">Offline Session</button>
+          <button onclick="closeAuthModal()">Close</button>
+        </div>
       </div>
     </div>
   </div>
 
-  <div class="pos-right">
-    <div class="search-cats">
-      <input class="search-input" id="searchInput" placeholder="🔍 ស្វែងរកម៉ឺនុយ..." oninput="renderProducts()">
-      <div class="cat-bar" id="catBar"></div>
-    </div>
-    <div class="product-grid" id="productGrid"></div>
-  </div>
-</section>
-
-<!-- VIEW 2: ORDERS -->
-<section id="view-orders" class="view">
-  <div class="page-wrap">
-    <div class="card">
-      <div class="card-title">
-        <span>🧾 ប្រវត្តិវិក្កយបត្រលក់ (ថ្ងៃនេះ)</span>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn btn-primary btn-sm" onclick="syncAllNow()">☁️ Sync ជាមួយ Google Sheets</button>
-          <button class="btn btn-light btn-sm" onclick="exportOrdersCSV()">⬇️ Export CSV</button>
-          <button class="btn btn-danger btn-sm" onclick="resetSalesHistory()">🗑️ សម្អាតប្រវត្តិលក់</button>
-        </div>
-      </div>
-      <table class="tbl">
-        <thead>
-          <tr><th>លេខកូដ</th><th>កាលបរិច្ឆេទ</th><th>ទំនិញ</th><th>បញ្ចុះតម្លៃ</th><th>សរុប ($)</th><th>ទូទាត់</th><th>Sync</th><th>សកម្មភាព</th></tr>
-        </thead>
-        <tbody id="ordersTable"></tbody>
-      </table>
-    </div>
-  </div>
-</section>
-
-<!-- VIEW 3: MENU -->
-<section id="view-menu" class="view">
-  <div class="page-wrap">
-    <div class="card">
-      <div class="card-title">
-        <span id="menuFormTitle">➕ បន្ថែមម៉ឺនុយថ្មី</span>
-        <button class="btn btn-light btn-sm" onclick="resetProductForm()">សម្អាតទម្រង់</button>
-      </div>
-      <input type="hidden" id="editProdId">
-      <div class="form-grid">
-        <div class="field"><label>ឈ្មោះម៉ឺនុយ</label><input id="pName" placeholder="ឧ. Iced Latte"></div>
-        <div class="field"><label>ប្រភេទ (Category)</label><select id="pCat"></select></div>
-        <div class="field"><label>តម្លៃលក់ ($)</label><input id="pPrice" type="number" step="0.05" placeholder="2.00"></div>
-        <div class="field"><label>តម្លៃដើម ($)</label><input id="pCost" type="number" step="0.05" placeholder="0.80"></div>
-        <input type="hidden" id="pIcon" value="☕">
-        <div class="field"><label>Upload រូបភាពពិត (បង្រួមស្វ័យប្រវត្តិ)</label><input id="pImgFile" type="file" accept="image/*" onchange="handleProdImage(event)"></div>
-        <div class="field"><label>ជម្រើសភេសជ្ជៈ</label><select id="pHasSweetIce"><option value="1" selected>🧊 ត្រូវការកម្រិតស្ករ &amp; ទឹកកក</option><option value="0">🚫 មិនត្រូវការស្ករ &amp; ទឹកកក</option></select></div>
-      </div>
-      <input type="hidden" id="pImgData">
-      <div style="margin-top:12px; display:flex; gap:10px; align-items:center;">
-        <button class="btn btn-primary" onclick="saveProduct()">💾 រក្សាទុកទំនិញ</button>
-        <img id="pImgThumb" style="display:none; width:44px; height:44px; border-radius:8px; object-fit:cover; border:1px solid var(--border);">
-        <span id="imgPreviewStatus" style="font-size:12px; color:var(--muted);"></span>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-title">
-        <span>📋 បញ្ជីម៉ឺនុយទាំងអស់</span>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn btn-success btn-sm" onclick="pullFromBackend(false)">☁️ ទាញម៉ឺនុយពី Sheets</button>
-          <button class="btn btn-primary btn-sm" onclick="syncCatalogToBackend(true)">☁️ Sync ម៉ឺនុយទៅ Sheets</button>
-        </div>
-      </div>
-      <table class="tbl">
-        <thead><tr><th>រូប</th><th>ឈ្មោះ</th><th>ប្រភេទ</th><th>តម្លៃលក់</th><th>តម្លៃដើម</th><th>ស្ថានភាព</th><th>សកម្មភាព</th></tr></thead>
-        <tbody id="menuTable"></tbody>
-      </table>
-    </div>
-  </div>
-</section>
-
-<!-- VIEW 4: REPORTS -->
-<section id="view-reports" class="view">
-  <div class="page-wrap">
-    <div class="card" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-      <strong>តម្រងរបាយការណ៍៖</strong>
-      <select id="repMode" onchange="renderReports()" style="padding:8px 12px; border-radius:8px; border:1px solid var(--border);">
-        <option value="daily">ប្រចាំថ្ងៃ (Daily)</option>
-        <option value="monthly">ប្រចាំខែ (Monthly)</option>
-        <option value="yearly">ប្រចាំឆ្នាំ (Yearly)</option>
-      </select>
-      <input type="date" id="repDate" onchange="renderReports()" style="padding:8px; border-radius:8px; border:1px solid var(--border);">
-      <input type="month" id="repMonth" onchange="renderReports()" style="padding:8px; border-radius:8px; border:1px solid var(--border); display:none;">
-      <select id="repYear" onchange="renderReports()" style="padding:8px; border-radius:8px; border:1px solid var(--border); display:none;"></select>
-      <button class="btn btn-success btn-sm" onclick="pullFromBackend(false)">☁️ ទាញទិន្នន័យថ្មី</button>
-      <button class="btn btn-primary btn-sm" style="margin-left:auto;" onclick="exportOrdersCSV()">⬇️ Export CSV</button>
-    </div>
-
-    <div class="kpi-grid">
-      <div class="kpi"><div class="kpi-label">ចំណូលសរុប (Revenue)</div><div class="kpi-val" id="kpiRev">$0.00</div><div class="kpi-sub" id="kpiRevKhr">0 ៛</div></div>
-      <div class="kpi"><div class="kpi-label">ប្រាក់ចំណេញប៉ាន់ស្មាន (Profit)</div><div class="kpi-val" id="kpiProfit">$0.00</div><div class="kpi-sub" id="kpiCost">ដើមទុន: $0.00</div></div>
-      <div class="kpi"><div class="kpi-label">ចំនួនវិក្កយបត្រ (Orders)</div><div class="kpi-val" id="kpiCount">0</div><div class="kpi-sub" id="kpiAvg">មធ្យម: $0.00/វិក្កយបត្រ</div></div>
-      <div class="kpi"><div class="kpi-label">បញ្ចុះតម្លៃសរុប (Discounts)</div><div class="kpi-val" id="kpiDisc">$0.00</div></div>
-    </div>
-
-    <div class="card" id="yearlyChartCard" style="display:none;">
-      <div class="card-title"><span>📈 ក្រាហ្វិកចំណូល ១២ ខែប្រចាំឆ្នាំ</span></div>
-      <div class="bar-chart" id="yearlyChart"></div>
-    </div>
-
-    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px;">
-      <div class="card" style="margin-bottom:0;">
-        <div class="card-title"><span>🏆 មុខទំនិញលក់ដាច់បំផុត (Top Items)</span></div>
-        <table class="tbl"><thead><tr><th>មុខទំនិញ</th><th style="text-align:center;">ចំនួន</th><th style="text-align:right;">សរុប ($)</th></tr></thead><tbody id="repTopItemsTable"></tbody></table>
-      </div>
-      <div class="card" style="margin-bottom:0;">
-        <div class="card-title"><span>💳 ចំណូលតាមវិធីទូទាត់</span></div>
-        <table class="tbl"><thead><tr><th>វិធីទូទាត់</th><th style="text-align:center;">វិក្កយបត្រ</th><th style="text-align:right;">សរុប ($)</th></tr></thead><tbody id="repPayTable"></tbody></table>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- VIEW 5: SETTINGS -->
-<section id="view-settings" class="view">
-  <div class="page-wrap">
-    <div class="card">
-      <div class="card-title"><span>🏪 ព័ត៌មានហាង និងការភ្ជាប់ Backend (Google Sheets)</span></div>
-      <div class="form-grid">
-        <div class="field"><label>ឈ្មោះហាង</label><input id="setShopName"></div>
-        <div class="field"><label>អាសយដ្ឋាន / ទូរស័ព្ទ</label><input id="setShopAddress"></div>
-        <div class="field"><label>អត្រាប្តូរប្រាក់ (1$ = ? ៛)</label><input id="setRate" type="number"></div>
-        <div class="field"><label>Google Apps Script Web App URL (Backend API)</label><input id="setApiUrl" placeholder="https://script.google.com/macros/s/.../exec"></div>
-        <div class="field"><label>Upload រូបភាព KHQR ហាង (ABA / ACLEDA)</label><input type="file" accept="image/*" onchange="handleKhqrImage(event)"></div>
-        <div class="field"><label>លេខកូដសម្ងាត់ចូលប្រើដំបូង (Login PIN - ទុកទទេបើមិនប្រើ)</label><input id="setLoginPin" type="password" placeholder="ឧ. 0000"></div>
-        <div class="field"><label>លេខកូដសម្ងាត់អ្នកគ្រប់គ្រង (Admin PIN - ទុកទទេបើមិនប្រើ)</label><input id="setAdminPin" type="password" placeholder="ឧ. 1234"></div>
-        <div class="field"><label>លេខសម្ងាត់ភ្ជាប់ API ពីចម្ងាយ (Remote API Key - ជម្រើស)</label><input id="setApiKey" type="password" placeholder="ឧ. SAK-SECRET-2026"></div>
-      </div>
-      <div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap;">
-        <button class="btn btn-primary" onclick="saveSettings()">💾 រក្សាទុកការកំណត់</button>
-        <button class="btn btn-success" onclick="pullFromBackend(false)">☁️ ទាញទិន្នន័យពី Google Sheets</button>
-        <button class="btn btn-light" onclick="backupJSON()">⬇️ Backup JSON</button>
-        <label class="btn btn-light" style="cursor:pointer;">⬆️ Restore JSON<input type="file" accept=".json" style="display:none;" onchange="restoreJSON(event)"></label>
-        <button class="btn btn-danger" onclick="resetSalesHistory()">🗑️ Reset ប្រវត្តិលក់ & របាយការណ៍</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-title"><span>📂 គ្រប់គ្រងប្រភេទម៉ឺនុយ (Categories)</span></div>
-      <div class="form-grid" style="margin-bottom:12px;">
-        <div class="field"><label>ឈ្មោះប្រភេទថ្មី</label><input id="cName" placeholder="ឧ. ភេសជ្ជៈក្រឡុក (Frappe)"></div>
-        <div class="field"><label>Icon / Emoji</label><input id="cIcon" placeholder="🥤" value="🥤"></div>
-        <div class="field" style="justify-content:flex-end;"><button class="btn btn-primary" onclick="addCategory()">➕ បន្ថែមប្រភេទ</button></div>
-      </div>
-      <table class="tbl"><thead><tr><th>Icon</th><th>ឈ្មោះប្រភេទ</th><th>សកម្មភាព</th></tr></thead><tbody id="categoriesTable"></tbody></table>
-    </div>
-
-    <div class="card">
-      <div class="card-title"><span>🏷️ គ្រប់គ្រងប្រភេទបញ្ចុះតម្លៃ (Discounts)</span></div>
-      <div class="form-grid" style="margin-bottom:12px;">
-        <div class="field"><label>ឈ្មោះបញ្ចុះតម្លៃ</label><input id="dName" placeholder="ឧ. និស្សិត CADT"></div>
-        <div class="field"><label>ប្រភេទ</label><select id="dType"><option value="percent">ភាគរយ (%)</option><option value="fixed">ទឹកប្រាក់ផ្ទាល់ ($)</option></select></div>
-        <div class="field"><label>ចំនួន (ឧ. 10 ឬ 0.25)</label><input id="dVal" type="number" step="0.05"></div>
-        <div class="field" style="justify-content:flex-end;"><button class="btn btn-primary" onclick="addDiscount()">➕ បន្ថែម</button></div>
-      </div>
-      <table class="tbl"><thead><tr><th>ឈ្មោះ</th><th>ប្រភេទ</th><th>តម្លៃ</th><th>សកម្មភាព</th></tr></thead><tbody id="discountsTable"></tbody></table>
-    </div>
-  </div>
-</section>
-
-<!-- CHECKOUT MODAL -->
-<div class="modal-bg" id="checkoutModal">
-  <div class="modal" style="max-width:960px;">
-    <div class="card-title">
-      <span>💳 ទូទាត់ប្រាក់ (Checkout)</span>
-      <button class="btn btn-light btn-sm" onclick="closeCheckout()">✖ បិទ</button>
-    </div>
-    <div class="checkout-grid" style="grid-template-columns: 1.1fr 1.15fr 0.85fr; gap:18px; align-items:start;">
-      <div>
-        <div style="background:#f8fafc; padding:12px; border-radius:10px; margin-bottom:10px; border:1px solid var(--border);">
-          <div style="font-size:12px; color:var(--muted);">ត្រូវបង់សរុប (Total)</div>
-          <div style="display:flex; justify-content:space-between; align-items:baseline; margin-top:4px;">
-            <span style="font-size:24px; font-weight:700; color:var(--nav-bg);" id="coTotalUsd">$0.00</span>
-            <span style="font-size:16px; font-weight:700; color:var(--primary-dark);" id="coTotalKhr">0 ៛</span>
-          </div>
-        </div>
-
-        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
-          <button type="button" class="pay-btn active" style="padding:7px 10px; font-size:12px;" onclick="selectPay('Cash', this)">Cash</button>
-          <button type="button" class="pay-btn" style="padding:7px 10px; font-size:12px;" onclick="selectPay('ABA', this)">ABA</button>
-          <button type="button" class="pay-btn" style="padding:7px 10px; font-size:12px;" onclick="selectPay('ACLEDA', this)">ACLEDA</button>
-        </div>
-
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:6px;">
-          <span style="font-size:12px; font-weight:700; color:var(--muted);">ប្រអប់បញ្ចូលសកម្ម៖</span>
-          <div style="display:inline-flex; gap:4px; background:#f1f5f9; padding:3px; border-radius:8px; border:1px solid var(--border);">
-            <button type="button" id="btnCurrUsd" class="chip active" style="padding:3px 10px; font-weight:700;" onclick="setCoCurrency('USD')">💵 ដុល្លា ($)</button>
-            <button type="button" id="btnCurrKhr" class="chip" style="padding:3px 10px; font-weight:700;" onclick="setCoCurrency('KHR')">🇰🇭 រៀល (៛)</button>
-          </div>
-        </div>
-
-        <div style="margin-bottom:10px;">
-          <div style="font-size:12px; font-weight:600; color:var(--muted); margin-bottom:4px;" id="coRecLabel">ប្រាក់ទទួល (USD $)</div>
-          <input id="coReceived" type="text" inputmode="decimal" autocomplete="off" value="0" onclick="this.select()" oninput="onCoReceivedInput(this.value)" style="width:100%; font-size:24px; font-weight:700; padding:10px 12px; text-align:right; border:2px solid var(--primary); border-radius:10px; background:#fff; color:#111;">
-        </div>
-
-        <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:8px 12px; display:flex; justify-content:space-between; align-items:center; font-size:14px; font-weight:700;">
-          <span style="color:#166534;">ប្រាក់អាប់ (Change):</span>
-          <span id="coChange" style="color:var(--success);">$0.00 (0 ៛)</span>
-        </div>
-
-        <div id="khqrBox" style="display:none; text-align:center; margin-top:10px; padding:8px; border:1px dashed var(--border); border-radius:10px;">
-          <img id="khqrPreview" style="max-width:160px; border-radius:8px; display:none; margin:0 auto;">
-          <div id="khqrPlaceholder" style="font-size:12px; color:var(--muted);">សូម Upload រូប KHQR ក្នុងផ្ទាំង «កំណត់»</div>
-        </div>
-      </div>
-
-      <div>
-        <div class="numpad" style="grid-template-columns: repeat(3, 1fr); gap:6px;">
-          <button type="button" class="num-btn" onclick="numKey('C')" style="background:#475569; color:#fff; border-color:#475569;">C</button>
-          <button type="button" class="num-btn" onclick="numKey('7')" style="background:#334155; color:#fff; border-color:#334155;">7</button>
-          <button type="button" class="num-btn" onclick="numKey('8')" style="background:#334155; color:#fff; border-color:#334155;">8</button>
-          <button type="button" class="num-btn" onclick="numKey('9')" style="background:#334155; color:#fff; border-color:#334155;">9</button>
-          <button type="button" class="num-btn" onclick="numKey('4')" style="background:#334155; color:#fff; border-color:#334155;">4</button>
-          <button type="button" class="num-btn" onclick="numKey('5')" style="background:#334155; color:#fff; border-color:#334155;">5</button>
-          <button type="button" class="num-btn" onclick="numKey('6')" style="background:#334155; color:#fff; border-color:#334155;">6</button>
-          <button type="button" class="num-btn" onclick="numKey('1')" style="background:#334155; color:#fff; border-color:#334155;">1</button>
-          <button type="button" class="num-btn" onclick="numKey('2')" style="background:#334155; color:#fff; border-color:#334155;">2</button>
-          <button type="button" class="num-btn" onclick="numKey('3')" style="background:#334155; color:#fff; border-color:#334155;">3</button>
-          <button type="button" class="num-btn" onclick="numKey('0')" style="background:#334155; color:#fff; border-color:#334155;">0</button>
-          <button type="button" class="num-btn" onclick="numKey('00')" style="background:#334155; color:#fff; border-color:#334155;">00</button>
-          <button type="button" class="num-btn" onclick="numKey('.')" style="background:#334155; color:#fff; border-color:#334155;">.</button>
-          <button type="button" class="num-btn" onclick="numKey('BKSP')" style="background:#64748b; color:#fff; border-color:#64748b; grid-column: span 2;">⌫ លុប</button>
-        </div>
-      </div>
-
-      <div style="display:flex; flex-direction:column; gap:8px;">
-        <div class="quick-cash" style="margin-top:0;">
-          <button type="button" class="btn btn-light btn-sm" onclick="setExactCash()">គ្រប់ចំនួន</button>
-          <button type="button" class="btn btn-light btn-sm" onclick="addCash(1)">+$1</button>
-          <button type="button" class="btn btn-light btn-sm" onclick="addCash(5)">+$5</button>
-          <button type="button" class="btn btn-light btn-sm" onclick="addCash(10)">+$10</button>
-          <button type="button" class="btn btn-light btn-sm" onclick="addCashKhr(5000)">+5,000៛</button>
-          <button type="button" class="btn btn-light btn-sm" onclick="addCashKhr(10000)">+10,000៛</button>
-        </div>
-        <button type="button" class="btn btn-success" style="padding:13px;" onclick="completeOrder(true)">🖨️ បង់ប្រាក់ &amp; ព្រីន 80mm</button>
-        <button type="button" class="btn btn-primary" style="padding:13px;" onclick="completeOrder(false)">✅ បង់ប្រាក់ (មិនព្រីន)</button>
-        <button type="button" class="btn btn-danger" style="padding:10px;" onclick="closeCheckout()">✖ បោះបង់</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- EDIT ORDER MODAL -->
-<div class="modal-bg" id="editOrderModal">
-  <div class="modal" style="max-width:620px;">
-    <div class="card-title">
-      <span id="editOrderTitle">✏️ កែប្រែវិក្កយបត្រ</span>
-      <button class="btn btn-light btn-sm" onclick="closeEditOrder()">✖ បិទ</button>
-    </div>
-    <p style="font-size:12px; color:var(--muted); margin-bottom:10px;">
-      ចុចប៊ូតុង <strong>−</strong> ដើម្បីដក ១ កែវ ឬចុច <strong>✖ លុប</strong> ដើម្បីលុបទំនិញដែលភ្ញៀវមិនយកចេញពីវិក្កយបត្រនេះ។
-    </p>
-    <table class="tbl">
-      <thead>
-        <tr><th>ទំនិញ</th><th style="text-align:center;">ចំនួន</th><th style="text-align:right;">សរុប</th><th style="text-align:center;">សកម្មភាព</th></tr>
-      </thead>
-      <tbody id="editOrderItems"></tbody>
-    </table>
-    <div style="margin-top:14px; padding:12px; background:#f8fafc; border-radius:10px; display:flex; flex-direction:column; gap:6px; font-size:14px;">
-      <div style="display:flex; justify-content:space-between;"><span>សរុបរង (Subtotal):</span><strong id="eoSubtotal">$0.00</strong></div>
-      <div style="display:flex; justify-content:space-between;"><span>បញ្ចុះតម្លៃ (Discount):</span><strong id="eoDiscount" style="color:var(--danger);">-$0.00</strong></div>
-      <div style="display:flex; justify-content:space-between; font-size:17px;"><span>ត្រូវបង់ថ្មី (Total):</span><strong id="eoTotal" style="color:var(--primary-dark);">$0.00</strong></div>
-      <div style="text-align:right; font-size:13px; color:var(--muted);" id="eoKhr">0 ៛</div>
-    </div>
-    <div style="margin-top:14px; display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap;">
-      <button class="btn btn-light" onclick="closeEditOrder()">បោះបង់</button>
-      <button class="btn btn-primary" onclick="saveEditedOrder(false)">💾 រក្សាទុក</button>
-      <button class="btn btn-success" onclick="saveEditedOrder(true)">🖨️ រក្សាទុក &amp; ព្រីនឡើងវិញ</button>
-    </div>
-  </div>
-</div>
-
-<!-- 80mm RECEIPT PRINT AREA -->
-<div id="receipt-print"></div>
-
-<script src="app.js"></script>
+  <div id="printArea" style="display:none;"></div>
+  <script src="./app.js"></script>
 </body>
 </html>
