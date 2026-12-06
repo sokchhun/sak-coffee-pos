@@ -1,4 +1,4 @@
-const STORAGE_KEY = 'sak_coffee_ai_state_khr_4000_v9';
+const STORAGE_KEY = 'sak_coffee_ai_state_khr_4000_v10';
 const SAVED_URL_KEY = 'sak_coffee_saved_api_url';
 const SAVED_RATE_KEY = 'sak_coffee_saved_rate';
 const DEFAULT_RATE = 4000;
@@ -36,6 +36,44 @@ const I18N = {
     todayOrdersTitle: "Today's Sales (៛)"
   }
 };
+
+// រូបភាពតាមប្រភេទ និងឈ្មោះភេសជ្ជៈ/មុខទំនិញ
+const MENU_IMAGES = {
+  hotCoffee: 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=320&q=80',
+  hotChocolate: 'https://images.unsplash.com/photo-1542990253-0d0f5be5f0ed?auto=format&fit=crop&w=320&q=80',
+  hotMatcha: 'https://images.unsplash.com/photo-1515823064-d6e0c04616a7?auto=format&fit=crop&w=320&q=80',
+  icedCoffee: 'https://images.unsplash.com/photo-1517701604599-bb29b565090c?auto=format&fit=crop&w=320&q=80',
+  icedLatte: 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=320&q=80',
+  icedMatcha: 'https://images.unsplash.com/photo-1536256263959-770b48d82b0a?auto=format&fit=crop&w=320&q=80',
+  lemonTea: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=320&q=80',
+  frappe: 'https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=320&q=80',
+  soda: 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=320&q=80',
+  bubbleTea: 'https://images.unsplash.com/photo-1558857563-b371033873b8?auto=format&fit=crop&w=320&q=80',
+  canned: 'https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=320&q=80',
+  snack: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=320&q=80'
+};
+
+function getProductImage_(p) {
+  if (p && p.image_url && String(p.image_url).trim()) return String(p.image_url).trim();
+  const n = String((p && p.name) || '').toLowerCase();
+  const cat = Number((p && p.category_id) || 0);
+
+  if (n.includes('lemon') || n.includes('ក្រូចឆ្មា')) return MENU_IMAGES.lemonTea;
+  if (n.includes('matcha') || n.includes('green tea') || n.includes('តែបៃតង')) {
+    return cat === 1 ? MENU_IMAGES.hotMatcha : MENU_IMAGES.icedMatcha;
+  }
+  if (n.includes('chocolate') || n.includes('mocha') || n.includes('សូកូឡា') || n.includes('ម៉ូកា')) {
+    return cat === 1 ? MENU_IMAGES.hotChocolate : MENU_IMAGES.icedLatte;
+  }
+  if (cat === 1) return MENU_IMAGES.hotCoffee;
+  if (cat === 2) return n.includes('latte') || n.includes('caramel') || n.includes('brown sugar') ? MENU_IMAGES.icedLatte : MENU_IMAGES.icedCoffee;
+  if (cat === 3) return MENU_IMAGES.frappe;
+  if (cat === 4) return MENU_IMAGES.soda;
+  if (cat === 5) return MENU_IMAGES.bubbleTea;
+  if (cat === 6) return MENU_IMAGES.canned;
+  if (cat === 7) return MENU_IMAGES.snack;
+  return MENU_IMAGES.icedCoffee;
+}
 
 // បញ្ជីមុខទំនិញទាំង ៤២ មុខ តាមឯកសារ ម៉ឺនុយ.docx និងអត្រា 4,000 ៛
 const CATALOG_42 = [
@@ -118,7 +156,7 @@ function loadState() {
     if (!loaded.apiUrl) loaded.apiUrl = savedUrl || DEFAULT_API_URL;
     loaded.exchangeRate = savedRate || DEFAULT_RATE;
     if (!Array.isArray(loaded.categories) || loaded.categories.length === 0) loaded.categories = CATEGORIES;
-    if (!Array.isArray(loaded.products) || loaded.products.length === 0) loaded.products = CATALOG_42;
+    loaded.products = CATALOG_42;
     return loaded;
   }
 
@@ -397,15 +435,6 @@ async function pullServerBootstrap(showAlert) {
     state.exchangeRate = rate;
 
     if (Array.isArray(d.categories) && d.categories.length) state.categories = d.categories;
-    if (Array.isArray(d.products) && d.products.length) {
-      state.products = d.products.map(p => ({
-        ...p,
-        name: p.name || p.name_km || p.name_en || 'មុខទំនិញ',
-        price_khr: p.price_khr !== undefined && p.price_khr !== '' ? Math.round(Number(p.price_khr)) : Math.round(Number(p.price_usd || 0) * rate),
-        cost_khr: p.cost_khr !== undefined && p.cost_khr !== '' ? Math.round(Number(p.cost_khr)) : Math.round(Number(p.cost_usd || 0) * rate)
-      }));
-    }
-    if (Array.isArray(d.discounts) && d.discounts.length) state.discounts = d.discounts;
     if (Array.isArray(d.orders)) {
       const normalizedServer = d.orders.map(o => ({
         ...o,
@@ -471,7 +500,7 @@ function renderProducts() {
 
     return `
       <div class="prod-card" onclick="addToCart('${p.id}')">
-        <img class="prod-img" src="${p.image_url || 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=300&q=80'}" onerror="this.style.display='none'" />
+        <img class="prod-img" src="${getProductImage_(p)}" onerror="this.style.display='none'" />
         <div class="prod-name">${p.name}</div>
         <div class="prod-price">${priceLabel}</div>
       </div>
