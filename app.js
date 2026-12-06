@@ -1,4 +1,6 @@
 const STORAGE_KEY = 'sak_coffee_ai_state_khr_4000_v4';
+const SAVED_URL_KEY = 'sak_coffee_saved_api_url';
+const SAVED_RATE_KEY = 'sak_coffee_saved_rate';
 const DEFAULT_RATE = 4000;
 
 const CASHIER_PASS = '1111';
@@ -94,18 +96,29 @@ let cart = [];
 let activeCat = 'all';
 
 function loadState() {
+  let loaded = null;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) loaded = JSON.parse(raw);
   } catch (e) {}
+
+  const savedUrl = localStorage.getItem(SAVED_URL_KEY) || '';
+  const savedRate = Number(localStorage.getItem(SAVED_RATE_KEY) || DEFAULT_RATE);
+
+  if (loaded) {
+    if (!loaded.apiUrl && savedUrl) loaded.apiUrl = savedUrl;
+    if (!loaded.exchangeRate) loaded.exchangeRate = savedRate || DEFAULT_RATE;
+    return loaded;
+  }
+
   return {
     lang: 'km',
     curr: 'KHR',
     dark: false,
     role: 'OWNER',
     token: '',
-    apiUrl: '',
-    exchangeRate: DEFAULT_RATE,
+    apiUrl: savedUrl,
+    exchangeRate: savedRate || DEFAULT_RATE,
     orderType: 'Takeaway',
     categories: CATEGORIES,
     products: CATALOG_41,
@@ -130,6 +143,8 @@ function loadState() {
 }
 
 function saveLocal() {
+  if (state.apiUrl) localStorage.setItem(SAVED_URL_KEY, String(state.apiUrl).trim());
+  if (state.exchangeRate) localStorage.setItem(SAVED_RATE_KEY, String(state.exchangeRate));
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   updateNetworkUi();
 }
@@ -281,13 +296,23 @@ function loginOfflineFallback() {
 }
 
 async function callBackend(payload) {
-  if (!state.apiUrl) throw new Error('Backend API URL not configured');
-  const res = await fetch(state.apiUrl, {
+  const cleanUrl = String(state.apiUrl || '').trim();
+  if (!cleanUrl) throw new Error('Backend API URL not configured');
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/i.test(cleanUrl)) {
+    throw new Error('URL មិនមែនជា Link /exec ស្អាតរបស់ Google Apps Script ទេ! សូមពិនិត្យក្នុង Settings');
+  }
+  const res = await fetch(cleanUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify({ ...payload, token: state.token || '' })
   });
-  const json = await res.json();
+  const text = await res.text();
+  let json;
+  try {
+    json = JSON.parse(text);
+  } catch (e) {
+    throw new Error(text.slice(0, 120) || 'Invalid JSON from backend');
+  }
   if (!json.ok) throw new Error(json.error || 'API error');
   return json;
 }
@@ -311,7 +336,7 @@ async function loginServer() {
       return;
     }
     if (!userIdVal) {
-      alert('❌ សូមបញ្ចូល User Name (ឧ. 1 សម្រាប់ CASHIER ឬ 2 សម្រាប់ OWNER)!');
+      alert('❌ សូមបញ្ចូល User Name!');
       return;
     }
 
@@ -414,10 +439,10 @@ function addToCart(prodId) {
   const costKhr = getItemCostKhr(p);
 
   if (p.manual_input === 'name_and_price') {
-    const customName = prompt('បញ្ចូលឈ្មោះទំនិញ (ឧ. ពងចៀន, ដំឡូង)៖', '');
+    const customName = prompt('បញ្ចូលឈ្មោះទំនិញ៖', '');
     if (!customName || !customName.trim()) return;
     name = customName.trim();
-    const raw = prompt('បញ្ចូលតម្លៃជាលុយរៀល (៛) (ឧ. 3000 ឬ 5000)៖', '4000');
+    const raw = prompt('បញ្ចូលតម្លៃជាលុយរៀល (៛)៖', '4000');
     if (raw === null) return;
     const num = Number(String(raw).replace(/[^0-9.]/g, ''));
     if (!num || num <= 0) return;
@@ -928,7 +953,7 @@ async function triggerTelegramReport() {
 }
 
 function saveConfig() {
-  state.apiUrl = document.getElementById('cfgApiUrl')?.value.trim() || '';
+  state.apiUrl = String(document.getElementById('cfgApiUrl')?.value || '').trim();
   state.exchangeRate = Number(document.getElementById('cfgRate')?.value || DEFAULT_RATE);
   saveLocal();
   renderAll();
@@ -972,22 +997,4 @@ function restoreBackupJson(e) {
 function renderAll() {
   applyLanguage();
   applyRoleAccess();
-  if (document.getElementById('cfgApiUrl')) document.getElementById('cfgApiUrl').value = state.apiUrl || '';
-  if (document.getElementById('cfgRate')) document.getElementById('cfgRate').value = state.exchangeRate || DEFAULT_RATE;
-  updateNetworkUi();
-  renderCategories();
-  renderProducts();
-  renderCart();
-  renderOrdersTable();
-  renderSalesPage();
-  renderMenuManager();
-  renderDashboard();
-  renderInventoryAndRecipes();
-}
-
-window.addEventListener('online', () => { updateNetworkUi(); syncOfflineQueue(false); });
-window.addEventListener('offline', updateNetworkUi);
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
-}
-renderAll();
+  if (document.
