@@ -108,6 +108,8 @@ function loadState() {
   if (loaded) {
     if (!loaded.apiUrl && savedUrl) loaded.apiUrl = savedUrl;
     if (!loaded.exchangeRate) loaded.exchangeRate = savedRate || DEFAULT_RATE;
+    if (!Array.isArray(loaded.categories) || loaded.categories.length === 0) loaded.categories = CATEGORIES;
+    if (!Array.isArray(loaded.products) || loaded.products.length === 0) loaded.products = CATALOG_41;
     return loaded;
   }
 
@@ -409,6 +411,9 @@ async function pullServerBootstrap(showAlert) {
 function renderCategories() {
   const bar = document.getElementById('catBar');
   if (!bar) return;
+  if (!Array.isArray(state.categories) || state.categories.length === 0) {
+    state.categories = CATEGORIES.slice();
+  }
   bar.innerHTML = `<button class="${activeCat === 'all' ? 'active-tab' : ''}" onclick="activeCat='all';renderProducts();renderCategories();">ទាំងអស់ (All)</button>` +
     state.categories.map(c => `<button class="${String(activeCat) === String(c.id) ? 'active-tab' : ''}" onclick="activeCat='${c.id}';renderProducts();renderCategories();">${c.name}</button>`).join('');
 }
@@ -416,11 +421,20 @@ function renderCategories() {
 function renderProducts() {
   const grid = document.getElementById('productGrid');
   if (!grid) return;
-  const q = (document.getElementById('searchInput')?.value || '').toLowerCase();
+
+  if (!Array.isArray(state.products) || state.products.length === 0) {
+    state.products = CATALOG_41.slice();
+    saveLocal();
+  }
+
+  const q = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
   const list = state.products.filter(p => {
     const avail = p.is_available === false || String(p.is_available).toUpperCase() === 'FALSE' ? false : true;
-    return avail && (activeCat === 'all' || String(p.category_id) === String(activeCat)) && String(p.name).toLowerCase().includes(q);
+    const matchCat = activeCat === 'all' || String(p.category_id) === String(activeCat);
+    const matchQ = !q || String(p.name || '').toLowerCase().includes(q);
+    return avail && matchCat && matchQ;
   });
+
   grid.innerHTML = list.map(p => `
     <div class="prod-card" onclick="addToCart('${p.id}')">
       <img class="prod-img" src="${p.image_url || 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=300&q=80'}" onerror="this.style.display='none'" />
@@ -997,4 +1011,22 @@ function restoreBackupJson(e) {
 function renderAll() {
   applyLanguage();
   applyRoleAccess();
-  if (document.
+  if (document.getElementById('cfgApiUrl')) document.getElementById('cfgApiUrl').value = state.apiUrl || '';
+  if (document.getElementById('cfgRate')) document.getElementById('cfgRate').value = state.exchangeRate || DEFAULT_RATE;
+  updateNetworkUi();
+  renderCategories();
+  renderProducts();
+  renderCart();
+  renderOrdersTable();
+  renderSalesPage();
+  renderMenuManager();
+  renderDashboard();
+  renderInventoryAndRecipes();
+}
+
+window.addEventListener('online', () => { updateNetworkUi(); syncOfflineQueue(false); });
+window.addEventListener('offline', updateNetworkUi);
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+renderAll();
