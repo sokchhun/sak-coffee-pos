@@ -53,14 +53,6 @@
       z-index: 30;
     }
     .brand { display: flex; align-items: center; gap: 10px; }
-    .brand-badge {
-      background: var(--gold);
-      color: #1c120b;
-      font-weight: 800;
-      padding: 3px 9px;
-      border-radius: 999px;
-      font-size: 12px;
-    }
     .nav-group, .top-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     button, input, select, textarea {
       font-family: inherit;
@@ -141,8 +133,6 @@
     th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; }
     th { background: var(--surface-2); font-weight: 700; }
     .table-wrap { overflow-x: auto; }
-    .kds-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
-    .kds-card { border: 1px solid var(--border); border-left: 5px solid var(--gold); border-radius: 14px; padding: 12px; background: var(--surface-2); }
     .banner-warn { background: #fff7ed; color: #9a3412; border: 1px solid #fdba74; padding: 10px 14px; border-radius: 12px; margin-bottom: 12px; }
     .banner-ok { background: #f0fdf4; color: #166534; border: 1px solid #86efac; padding: 10px 14px; border-radius: 12px; margin-bottom: 12px; }
     .modal-backdrop {
@@ -161,7 +151,6 @@
     <div class="brand">
       <div>
         <strong id="uiShopTitle">ស័ក្តិ កាហ្វេ (Sak Coffee)</strong>
-        <span class="brand-badge">AI • ៛</span>
       </div>
       <span class="status-pill">
         <span id="netDot" class="dot"></span>
@@ -172,8 +161,8 @@
 
     <div class="nav-group">
       <button id="tab-pos" class="ghost-light active-tab" onclick="switchTab('pos', this)">POS</button>
+      <button id="tab-sales" class="ghost-light" onclick="switchTab('sales', this)">ប្រវត្តិលក់</button>
       <button id="tab-menu" class="ghost-light" onclick="switchTab('menu', this)">Menu</button>
-      <button id="tab-kds" class="ghost-light" onclick="switchTab('kds', this)">Barista KDS</button>
       <button id="tab-dashboard" class="ghost-light" onclick="switchTab('dashboard', this)">Owner & Finance</button>
       <button id="tab-inventory" class="ghost-light" onclick="switchTab('inventory', this)">Inventory & Recipes</button>
       <button id="tab-ai" class="ghost-light" onclick="switchTab('ai', this)">AI Agent</button>
@@ -266,6 +255,39 @@
       </div>
     </section>
 
+    <!-- ប្រវត្តិលក់ (OWNER) -->
+    <section id="view-sales" class="view">
+      <div class="card">
+        <div class="row-flex" style="justify-content:space-between;margin-bottom:10px;">
+          <h3 style="margin:0;">ប្រវត្តិលក់ទាំងអស់ (Sales History • ៛)</h3>
+          <div class="row-flex">
+            <input id="salesDateFilter" type="date" onchange="renderSalesPage()" />
+            <input id="salesSearchInput" placeholder="ស្វែងរកលេខវិក្កយបត្រ ឬមុខទំនិញ..." oninput="renderSalesPage()" />
+            <button onclick="salesDateFilter.value='';salesSearchInput.value='';renderSalesPage();">All</button>
+            <button class="primary" onclick="exportOrdersCsv()">Export CSV</button>
+          </div>
+        </div>
+        <div id="salesSummaryBar" style="margin-bottom:10px;font-weight:700;"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>កាលបរិច្ឆេទ / ម៉ោង</th>
+                <th>ប្រភេទ</th>
+                <th>មុខទំនិញ</th>
+                <th>សរុប (៛)</th>
+                <th>ការទូទាត់</th>
+                <th>ស្ថានភាព</th>
+                <th>Sync</th>
+              </tr>
+            </thead>
+            <tbody id="salesPageTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
     <!-- MENU MANAGER -->
     <section id="view-menu" class="view">
       <div class="card">
@@ -306,20 +328,6 @@
             <tbody id="menuTbody"></tbody>
           </table>
         </div>
-      </div>
-    </section>
-
-    <!-- BARISTA KDS -->
-    <section id="view-kds" class="view">
-      <div class="card">
-        <div class="row-flex" style="justify-content:space-between;margin-bottom:10px;">
-          <h3 style="margin:0;">Barista / Kitchen Display</h3>
-          <div class="row-flex">
-            <button onclick="toggleKdsSound()">🔔 Sound: <span id="kdsSoundState">ON</span></button>
-            <button onclick="pullServerBootstrap(true)">Refresh Queue</button>
-          </div>
-        </div>
-        <div id="kdsBoard" class="kds-grid"></div>
       </div>
     </section>
 
@@ -434,8 +442,8 @@
         ជ្រើសតួនាទី <strong>អ្នកលក់</strong> ឬ <strong>ម្ចាស់ (គ្រប់គ្រងទាំងអស់)</strong> ហើយវាយ PIN / Password ដើម្បីចូលប្រើ។
       </p>
       <div style="display:flex;flex-direction:column;gap:8px;">
-        <input id="authEmail" placeholder="Email (ស្រេចចិត្តសម្រាប់ Server Login)" />
-        <input id="authPin" type="password" placeholder="PIN / Password" />
+        <input id="authEmail" placeholder="Email (សម្រាប់ Server Login)" />
+        <input id="authPin" type="password" placeholder="PIN / Password (1111 ឬ 8888)" />
         <select id="authOfflineRole">
           <option value="CASHIER">អ្នកលក់ (CASHIER — លក់ & គិតលុយ ៛)</option>
           <option value="OWNER">ម្ចាស់ (OWNER — គ្រប់គ្រងទាំងអស់)</option>
