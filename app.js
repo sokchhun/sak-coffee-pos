@@ -1,6 +1,9 @@
 const STORAGE_KEY = 'sak_coffee_ai_state_khr_4000_v1';
 const DEFAULT_RATE = 4000;
 
+const CASHIER_PASS = '1111'; // Password សម្រាប់អ្នកលក់ (ប្តូរតាមចិត្ត)
+const OWNER_PASS   = '8888'; // Password សម្រាប់ម្ចាស់ហាង (គ្រប់គ្រងទាំងអស់)
+
 const CATALOG_41 = [
   { id: 1, category_id: 1, name: 'សូកូឡា (Chocolate)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
   { id: 2, category_id: 1, name: 'កាហ្វេឡាតេ (Cafe Latte)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
@@ -138,7 +141,38 @@ function updateNetworkUi() {
   const pending = (state.offlineQueue || []).length;
   if (qBadge) qBadge.textContent = `• Queue: ${pending}`;
   const authBtn = document.getElementById('btnAuth');
-  if (authBtn) authBtn.textContent = state.role || 'OWNER';
+  if (authBtn) authBtn.textContent = state.role === 'CASHIER' ? 'អ្នកលក់ (CASHIER)' : 'ម្ចាស់ (OWNER)';
+}
+
+function applyRoleAccess() {
+  const role = String(state.role || 'OWNER').toUpperCase() === 'CASHIER' ? 'CASHIER' : 'OWNER';
+  state.role = role;
+
+  const allowedTabs = role === 'CASHIER'
+    ? ['pos']
+    : ['pos', 'menu', 'kds', 'dashboard', 'inventory', 'ai', 'settings'];
+
+  const tabMap = {
+    pos: 'tab-pos',
+    menu: 'tab-menu',
+    kds: 'tab-kds',
+    dashboard: 'tab-dashboard',
+    inventory: 'tab-inventory',
+    ai: 'tab-ai',
+    settings: 'tab-settings'
+  };
+
+  Object.entries(tabMap).forEach(([key, btnId]) => {
+    const btn = document.getElementById(btnId);
+    if (btn) btn.style.display = allowedTabs.includes(key) ? '' : 'none';
+  });
+
+  const activeView = document.querySelector('.view.active');
+  const activeKey = activeView ? activeView.id.replace('view-', '') : 'pos';
+  if (!allowedTabs.includes(activeKey)) {
+    const firstKey = allowedTabs[0];
+    switchTab(firstKey, document.getElementById(tabMap[firstKey]));
+  }
 }
 
 function toggleLang() { state.lang = state.lang === 'km' ? 'en' : 'km'; saveLocal(); renderAll(); }
@@ -152,13 +186,35 @@ function switchTab(tab, btn) {
   renderAll();
 }
 
-function openAuthModal() { document.getElementById('authModal')?.classList.add('open'); }
+function openAuthModal() {
+  const sel = document.getElementById('authOfflineRole');
+  if (sel) sel.value = state.role === 'CASHIER' ? 'CASHIER' : 'OWNER';
+  const pinInp = document.getElementById('authPin');
+  if (pinInp) pinInp.value = '';
+  document.getElementById('authModal')?.classList.add('open');
+}
+
 function closeAuthModal() { document.getElementById('authModal')?.classList.remove('open'); }
+
 function loginOfflineFallback() {
-  state.role = document.getElementById('authOfflineRole')?.value || 'CASHIER';
+  const chosenRole = document.getElementById('authOfflineRole')?.value === 'CASHIER' ? 'CASHIER' : 'OWNER';
+  const enteredPin = String(document.getElementById('authPin')?.value || '').trim();
+  const requiredPin = chosenRole === 'CASHIER' ? CASHIER_PASS : OWNER_PASS;
+
+  if (enteredPin !== requiredPin) {
+    alert(chosenRole === 'CASHIER'
+      ? '❌ Password ផ្ទាំងអ្នកលក់មិនត្រឹមត្រូវទេ!'
+      : '❌ Password ផ្ទាំងម្ចាស់ហាងមិនត្រឹមត្រូវទេ!');
+    return;
+  }
+
+  state.role = chosenRole;
   state.token = '';
   saveLocal();
   closeAuthModal();
+  applyRoleAccess();
+  switchTab(chosenRole === 'CASHIER' ? 'pos' : 'dashboard',
+    document.getElementById(chosenRole === 'CASHIER' ? 'tab-pos' : 'tab-dashboard'));
   renderAll();
 }
 
@@ -176,15 +232,29 @@ async function callBackend(payload) {
 
 async function loginServer() {
   try {
-    const res = await callBackend({
-      action: 'login',
-      email: document.getElementById('authEmail')?.value.trim() || '',
-      pin: document.getElementById('authPin')?.value.trim() || ''
-    });
-    state.token = res.token;
-    state.role = res.user.role;
+    const chosenRole = document.getElementById('authOfflineRole')?.value === 'CASHIER' ? 'CASHIER' : 'OWNER';
+    const enteredPin = String(document.getElementById('authPin')?.value || '').trim();
+    const requiredPin = chosenRole === 'CASHIER' ? CASHIER_PASS : OWNER_PASS;
+
+    if (enteredPin !== requiredPin) {
+      alert(chosenRole === 'CASHIER'
+        ? '❌ Password ផ្ទាំងអ្នកលក់មិនត្រឹមត្រូវទេ!'
+        : '❌ Password ផ្ទាំងម្ចាស់ហាងមិនត្រឹមត្រូវទេ!');
+      return;
+    }
+
+    const emailVal = document.getElementById('authEmail')?.value.trim() || '';
+    if (state.apiUrl && emailVal) {
+      const res = await callBackend({ action: 'login', email: emailVal, pin: enteredPin });
+      state.token = res.token;
+    }
+
+    state.role = chosenRole;
     saveLocal();
     closeAuthModal();
+    applyRoleAccess();
+    switchTab(chosenRole === 'CASHIER' ? 'pos' : 'dashboard',
+      document.getElementById(chosenRole === 'CASHIER' ? 'tab-pos' : 'tab-dashboard'));
     await pullServerBootstrap(false);
   } catch (e) {
     alert(e.message);
@@ -826,6 +896,7 @@ function restoreBackupJson(e) {
 }
 
 function renderAll() {
+  applyRoleAccess();
   if (document.getElementById('cfgApiUrl')) document.getElementById('cfgApiUrl').value = state.apiUrl || '';
   if (document.getElementById('cfgRate')) document.getElementById('cfgRate').value = state.exchangeRate || DEFAULT_RATE;
   updateNetworkUi();

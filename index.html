@@ -431,15 +431,14 @@
     <div class="modal-card">
       <h3 style="margin-top:0;">Sign In / Switch Role</h3>
       <p style="font-size:13px;color:var(--muted);">
-        Sign in against Google Sheets <code>users</code> (OWNER / CASHIER / BARISTA) or use local offline session.
+        ជ្រើសតួនាទី <strong>អ្នកលក់</strong> ឬ <strong>ម្ចាស់ (គ្រប់គ្រងទាំងអស់)</strong> ហើយវាយ PIN / Password ដើម្បីចូលប្រើ។
       </p>
       <div style="display:flex;flex-direction:column;gap:8px;">
-        <input id="authEmail" placeholder="Email (e.g. owner@sakcoffee.local)" />
-        <input id="authPin" type="password" placeholder="PIN Code" />
+        <input id="authEmail" placeholder="Email (ស្រេចចិត្តសម្រាប់ Server Login)" />
+        <input id="authPin" type="password" placeholder="PIN / Password" />
         <select id="authOfflineRole">
-          <option value="CASHIER">Offline Mode: CASHIER (POS)</option>
-          <option value="BARISTA">Offline Mode: BARISTA (KDS)</option>
-          <option value="OWNER">Offline Mode: OWNER (Full)</option>
+          <option value="CASHIER">អ្នកលក់ (CASHIER — លក់ & គិតលុយ ៛)</option>
+          <option value="OWNER">ម្ចាស់ (OWNER — គ្រប់គ្រងទាំងអស់)</option>
         </select>
         <div class="row-flex">
           <button class="primary grow" onclick="loginServer()">Server Login</button>
