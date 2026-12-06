@@ -1,4 +1,4 @@
-const STORAGE_KEY = 'sak_coffee_ai_state_khr_4000_v2';
+const STORAGE_KEY = 'sak_coffee_ai_state_khr_4000_v3';
 const DEFAULT_RATE = 4000;
 
 const CASHIER_PASS = '1111';
@@ -932,7 +932,7 @@ function saveConfig() {
   state.exchangeRate = Number(document.getElementById('cfgRate')?.value || DEFAULT_RATE);
   saveLocal();
   renderAll();
-  alert('បានរក្សាទុកការកំណត់');
+  alert('✅ បានរក្សាទុក Link និងការកំណត់រួចរាល់!');
 }
 
 function exportOrdersCsv() {

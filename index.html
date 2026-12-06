@@ -143,7 +143,7 @@
     .modal-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; max-width: 460px; width: 100%; padding: 20px; }
     .row-flex { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .grow { flex: 1; min-width: 180px; }
-    pre.ai-out { background: var(--surface-2); padding: 12px; border-radius: 12px; white-space: pre-wrap; line-height: 1.55; margin: 10px 0 0; }
+    pre.ai-out, .ai-out { background: var(--surface-2); padding: 12px; border-radius: 12px; white-space: pre-wrap; line-height: 1.55; margin: 10px 0 0; }
   </style>
 </head>
 <body>
@@ -418,9 +418,9 @@
     <!-- SETTINGS -->
     <section id="view-settings" class="view">
       <div class="card">
-        <h3 style="margin-top:0;">Backend API & Exchange Rate Configuration</h3>
-        <div class="row-flex" style="margin-bottom:10px;">
-          <input id="cfgApiUrl" class="grow" placeholder="Google Apps Script Web App URL (/exec)" />
+        <h3 style="margin-top:0;">ការកំណត់ Backend API & អត្រាប្តូរប្រាក់ (៛)</h3>
+        <div class="row-flex" style="margin-bottom:12px;">
+          <input id="cfgApiUrl" class="grow" placeholder="ដាក់ Link Google Apps Script Web App URL (.../exec)" />
           <input id="cfgRate" type="number" value="4000" style="width:120px;" />
           <button class="primary" onclick="saveConfig()">Save Config</button>
         </div>
