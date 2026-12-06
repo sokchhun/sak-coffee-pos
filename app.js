@@ -1,10 +1,7 @@
-const STORAGE_KEY = 'sak_coffee_ai_state_khr_4000_v4';
+const STORAGE_KEY = 'sak_coffee_ai_state_khr_4000_v5';
 const SAVED_URL_KEY = 'sak_coffee_saved_api_url';
 const SAVED_RATE_KEY = 'sak_coffee_saved_rate';
 const DEFAULT_RATE = 4000;
-
-const CASHIER_PASS = '1111';
-const OWNER_PASS   = '8888';
 
 const I18N = {
   km: {
@@ -107,7 +104,7 @@ function loadState() {
 
   if (loaded) {
     if (!loaded.apiUrl && savedUrl) loaded.apiUrl = savedUrl;
-    if (!loaded.exchangeRate) loaded.exchangeRate = savedRate || DEFAULT_RATE;
+    loaded.exchangeRate = savedRate || DEFAULT_RATE;
     if (!Array.isArray(loaded.categories) || loaded.categories.length === 0) loaded.categories = CATEGORIES;
     if (!Array.isArray(loaded.products) || loaded.products.length === 0) loaded.products = CATALOG_41;
     return loaded;
@@ -278,15 +275,10 @@ function closeAuthModal() {
 function loginOfflineFallback() {
   const chosenRole = document.getElementById('authOfflineRole')?.value === 'CASHIER' ? 'CASHIER' : 'OWNER';
   const enteredPin = String(document.getElementById('authPin')?.value || '').trim();
-  const requiredPin = chosenRole === 'CASHIER' ? CASHIER_PASS : OWNER_PASS;
-
-  if (enteredPin !== requiredPin) {
-    alert(chosenRole === 'CASHIER'
-      ? '❌ Password ផ្ទាំងអ្នកលក់មិនត្រឹមត្រូវទេ!'
-      : '❌ Password ផ្ទាំងម្ចាស់ហាងមិនត្រឹមត្រូវទេ!');
+  if (!enteredPin) {
+    alert('❌ សូមបញ្ចូល PIN / Password');
     return;
   }
-
   state.role = chosenRole;
   state.token = '';
   saveLocal();
@@ -322,17 +314,9 @@ async function callBackend(payload) {
 async function loginServer() {
   try {
     const chosenRole = document.getElementById('authOfflineRole')?.value === 'CASHIER' ? 'CASHIER' : 'OWNER';
-    const enteredPin = String(document.getElementById('authPin')?.value || '').trim();
-    const requiredPin = chosenRole === 'CASHIER' ? CASHIER_PASS : OWNER_PASS;
-
-    if (enteredPin !== requiredPin) {
-      alert(chosenRole === 'CASHIER'
-        ? '❌ Password ផ្ទាំងអ្នកលក់មិនត្រឹមត្រូវទេ!'
-        : '❌ Password ផ្ទាំងម្ចាស់ហាងមិនត្រឹមត្រូវទេ!');
-      return;
-    }
-
     const userIdVal = String(document.getElementById('authEmail')?.value || '').trim();
+    const enteredPin = String(document.getElementById('authPin')?.value || '').trim();
+
     if (!state.apiUrl) {
       alert('❌ សូមដាក់ Google Apps Script Web App URL (/exec) ក្នុង Settings ជាមុនសិន!');
       return;
@@ -341,15 +325,20 @@ async function loginServer() {
       alert('❌ សូមបញ្ចូល User Name!');
       return;
     }
+    if (!enteredPin) {
+      alert('❌ សូមបញ្ចូល PIN / Password!');
+      return;
+    }
 
     const res = await callBackend({ action: 'login', email: userIdVal, username: userIdVal, pin: enteredPin });
+    const serverRole = String(res.role || chosenRole).toUpperCase() === 'CASHIER' ? 'CASHIER' : 'OWNER';
     state.token = res.token;
-    state.role = chosenRole;
+    state.role = serverRole;
     saveLocal();
     closeAuthModal();
     applyRoleAccess();
-    switchTab(chosenRole === 'CASHIER' ? 'pos' : 'sales',
-      document.getElementById(chosenRole === 'CASHIER' ? 'tab-pos' : 'tab-sales'));
+    switchTab(serverRole === 'CASHIER' ? 'pos' : 'sales',
+      document.getElementById(serverRole === 'CASHIER' ? 'tab-pos' : 'tab-sales'));
     await pullServerBootstrap(true);
   } catch (e) {
     alert('❌ Server Login បរាជ័យ៖ ' + e.message);
@@ -368,7 +357,8 @@ async function pullServerBootstrap(showAlert) {
   try {
     const res = await callBackend({ action: 'bootstrap' });
     const d = res.data || {};
-    const rate = Number(state.exchangeRate || DEFAULT_RATE);
+    const rate = Number(d.exchange_rate || state.exchangeRate || DEFAULT_RATE);
+    state.exchangeRate = rate;
 
     if (Array.isArray(d.categories) && d.categories.length) state.categories = d.categories;
     if (Array.isArray(d.products) && d.products.length) {
