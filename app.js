@@ -1,8 +1,39 @@
-const STORAGE_KEY = 'sak_coffee_ai_state_khr_4000_v1';
+const STORAGE_KEY = 'sak_coffee_ai_state_khr_4000_v2';
 const DEFAULT_RATE = 4000;
 
-const CASHIER_PASS = '1111'; // Password សម្រាប់អ្នកលក់ (ប្តូរតាមចិត្ត)
-const OWNER_PASS   = '8888'; // Password សម្រាប់ម្ចាស់ហាង (គ្រប់គ្រងទាំងអស់)
+const CASHIER_PASS = '1111';
+const OWNER_PASS   = '8888';
+
+const I18N = {
+  km: {
+    shopTitle: 'ស័ក្តិ កាហ្វេ (Sak Coffee)',
+    langBtn: 'ខ្មែរ / EN',
+    tabPos: 'POS',
+    tabSales: 'ប្រវត្តិលក់',
+    tabMenu: 'Menu',
+    tabDashboard: 'Owner & Finance',
+    tabInventory: 'Inventory & Recipes',
+    tabAi: 'AI Agent',
+    tabSettings: 'Settings',
+    searchPlaceholder: 'ស្វែងរកមុខទំនិញ... / Search...',
+    cartTitle: 'កន្ត្រកទំនិញ (៛)',
+    todayOrdersTitle: 'ប្រវត្តិលក់ថ្ងៃនេះ (៛)'
+  },
+  en: {
+    shopTitle: 'Sak Coffee',
+    langBtn: 'EN / ខ្មែរ',
+    tabPos: 'POS',
+    tabSales: 'Sales History',
+    tabMenu: 'Menu',
+    tabDashboard: 'Owner & Finance',
+    tabInventory: 'Inventory & Recipes',
+    tabAi: 'AI Agent',
+    tabSettings: 'Settings',
+    searchPlaceholder: 'Search menu items...',
+    cartTitle: 'Cart (៛)',
+    todayOrdersTitle: "Today's Sales (៛)"
+  }
+};
 
 const CATALOG_41 = [
   { id: 1, category_id: 1, name: 'សូកូឡា (Chocolate)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
@@ -61,7 +92,6 @@ const CATEGORIES = [
 let state = loadState();
 let cart = [];
 let activeCat = 'all';
-let kdsSoundOn = true;
 
 function loadState() {
   try {
@@ -95,8 +125,7 @@ function loadState() {
       { id: 'RCP-2', product_id: 8, size: 'M', ingredient_id: 'ING-2', qty_required: 150 },
       { id: 'RCP-3', product_id: 8, size: 'M', ingredient_id: 'ING-3', qty_required: 100 }
     ],
-    expenses: [],
-    approvals: []
+    expenses: []
   };
 }
 
@@ -123,14 +152,6 @@ function fmtMoney(khrVal) {
   return Math.round(Number(khrVal || 0)).toLocaleString('en-US') + ' ៛';
 }
 
-function fmtKhr(khrVal) {
-  return fmtMoney(khrVal);
-}
-
-function fmtDualKhr(khrVal) {
-  return fmtMoney(khrVal);
-}
-
 function updateNetworkUi() {
   const online = navigator.onLine;
   const dot = document.getElementById('netDot');
@@ -144,18 +165,57 @@ function updateNetworkUi() {
   if (authBtn) authBtn.textContent = state.role === 'CASHIER' ? 'អ្នកលក់ (CASHIER)' : 'ម្ចាស់ (OWNER)';
 }
 
+function applyLanguage() {
+  const lang = state.lang === 'en' ? 'en' : 'km';
+  const t = I18N[lang];
+  document.documentElement.lang = lang;
+
+  const setText = (id, val) => {
+    const el = document.getElementById(id);
+    if (el && val) el.textContent = val;
+  };
+
+  setText('uiShopTitle', t.shopTitle);
+  setText('btnLang', t.langBtn);
+  setText('tab-pos', t.tabPos);
+  setText('tab-sales', t.tabSales);
+  setText('tab-menu', t.tabMenu);
+  setText('tab-dashboard', t.tabDashboard);
+  setText('tab-inventory', t.tabInventory);
+  setText('tab-ai', t.tabAi);
+  setText('tab-settings', t.tabSettings);
+  setText('uiCartTitle', t.cartTitle);
+  setText('uiTodayOrdersTitle', t.todayOrdersTitle);
+
+  const searchInp = document.getElementById('searchInput');
+  if (searchInp) searchInp.placeholder = t.searchPlaceholder;
+}
+
+function toggleLang() {
+  state.lang = state.lang === 'en' ? 'km' : 'en';
+  saveLocal();
+  applyLanguage();
+  renderAll();
+}
+
+function toggleTheme() {
+  state.dark = !state.dark;
+  document.body.classList.toggle('dark', state.dark);
+  saveLocal();
+}
+
 function applyRoleAccess() {
   const role = String(state.role || 'OWNER').toUpperCase() === 'CASHIER' ? 'CASHIER' : 'OWNER';
   state.role = role;
 
   const allowedTabs = role === 'CASHIER'
     ? ['pos']
-    : ['pos', 'menu', 'kds', 'dashboard', 'inventory', 'ai', 'settings'];
+    : ['sales', 'dashboard', 'menu', 'inventory', 'ai', 'settings'];
 
   const tabMap = {
     pos: 'tab-pos',
+    sales: 'tab-sales',
     menu: 'tab-menu',
-    kds: 'tab-kds',
     dashboard: 'tab-dashboard',
     inventory: 'tab-inventory',
     ai: 'tab-ai',
@@ -175,14 +235,14 @@ function applyRoleAccess() {
   }
 }
 
-function toggleLang() { state.lang = state.lang === 'km' ? 'en' : 'km'; saveLocal(); renderAll(); }
-function toggleTheme() { state.dark = !state.dark; document.body.classList.toggle('dark', state.dark); saveLocal(); }
-
 function switchTab(tab, btn) {
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   document.getElementById('view-' + tab)?.classList.add('active');
   document.querySelectorAll('.nav-group button').forEach(b => b.classList.remove('active-tab'));
   if (btn) btn.classList.add('active-tab');
+  if ((tab === 'sales' || tab === 'dashboard') && navigator.onLine && state.apiUrl && state.token) {
+    pullServerBootstrap(false);
+  }
   renderAll();
 }
 
@@ -194,7 +254,9 @@ function openAuthModal() {
   document.getElementById('authModal')?.classList.add('open');
 }
 
-function closeAuthModal() { document.getElementById('authModal')?.classList.remove('open'); }
+function closeAuthModal() {
+  document.getElementById('authModal')?.classList.remove('open');
+}
 
 function loginOfflineFallback() {
   const chosenRole = document.getElementById('authOfflineRole')?.value === 'CASHIER' ? 'CASHIER' : 'OWNER';
@@ -213,8 +275,8 @@ function loginOfflineFallback() {
   saveLocal();
   closeAuthModal();
   applyRoleAccess();
-  switchTab(chosenRole === 'CASHIER' ? 'pos' : 'dashboard',
-    document.getElementById(chosenRole === 'CASHIER' ? 'tab-pos' : 'tab-dashboard'));
+  switchTab(chosenRole === 'CASHIER' ? 'pos' : 'sales',
+    document.getElementById(chosenRole === 'CASHIER' ? 'tab-pos' : 'tab-sales'));
   renderAll();
 }
 
@@ -244,67 +306,79 @@ async function loginServer() {
     }
 
     const emailVal = document.getElementById('authEmail')?.value.trim() || '';
-    if (state.apiUrl && emailVal) {
-      const res = await callBackend({ action: 'login', email: emailVal, pin: enteredPin });
-      state.token = res.token;
+    if (!state.apiUrl) {
+      alert('❌ សូមដាក់ Google Apps Script Web App URL (/exec) ក្នុង Settings ជាមុនសិន!');
+      return;
+    }
+    if (!emailVal) {
+      alert('❌ សូមបញ្ចូល Email ដែលមានក្នុង Tab users របស់ Google Sheet!');
+      return;
     }
 
+    const res = await callBackend({ action: 'login', email: emailVal, pin: enteredPin });
+    state.token = res.token;
     state.role = chosenRole;
     saveLocal();
     closeAuthModal();
     applyRoleAccess();
-    switchTab(chosenRole === 'CASHIER' ? 'pos' : 'dashboard',
-      document.getElementById(chosenRole === 'CASHIER' ? 'tab-pos' : 'tab-dashboard'));
-    await pullServerBootstrap(false);
+    switchTab(chosenRole === 'CASHIER' ? 'pos' : 'sales',
+      document.getElementById(chosenRole === 'CASHIER' ? 'tab-pos' : 'tab-sales'));
+    await pullServerBootstrap(true);
   } catch (e) {
-    alert(e.message);
+    alert('❌ Server Login បរាជ័យ៖ ' + e.message);
   }
 }
 
 async function pullServerBootstrap(showAlert) {
-  if (!navigator.onLine || !state.apiUrl || !state.token) return;
+  if (!navigator.onLine) {
+    if (showAlert) alert('⚠️ ដាច់អ៊ីនធឺណិត');
+    return;
+  }
+  if (!state.apiUrl || !state.token) {
+    if (showAlert) alert('⚠️ សូមដាក់ Link /exec ក្នុង Settings ហើយចុច Server Login សិន');
+    return;
+  }
   try {
     const res = await callBackend({ action: 'bootstrap' });
-    const d = res.data;
+    const d = res.data || {};
     const rate = Number(state.exchangeRate || DEFAULT_RATE);
-    if (d.categories?.length) state.categories = d.categories;
-    if (d.products?.length) {
+
+    if (Array.isArray(d.categories) && d.categories.length) state.categories = d.categories;
+    if (Array.isArray(d.products) && d.products.length) {
       state.products = d.products.map(p => ({
         ...p,
-        price_khr: p.price_khr ? Number(p.price_khr) : Math.round(Number(p.price_usd || 0) * rate),
-        cost_khr: p.cost_khr ? Number(p.cost_khr) : Math.round(Number(p.cost_usd || 0) * rate)
+        name: p.name || p.name_km || p.name_en || 'មុខទំនិញ',
+        price_khr: p.price_khr !== undefined && p.price_khr !== '' ? Math.round(Number(p.price_khr)) : Math.round(Number(p.price_usd || 0) * rate),
+        cost_khr: p.cost_khr !== undefined && p.cost_khr !== '' ? Math.round(Number(p.cost_khr)) : Math.round(Number(p.cost_usd || 0) * rate)
       }));
     }
-    if (d.discounts?.length) state.discounts = d.discounts;
-    if (d.orders?.length) {
+    if (Array.isArray(d.discounts) && d.discounts.length) state.discounts = d.discounts;
+    if (Array.isArray(d.orders)) {
       state.orders = d.orders.map(o => ({
         ...o,
-        total_khr: o.total_khr ? Number(o.total_khr) : Math.round(Number(o.total_usd || 0) * rate)
+        synced: true,
+        total_khr: o.total_khr !== undefined && o.total_khr !== '' && Number(o.total_khr) > 0
+          ? Math.round(Number(o.total_khr))
+          : Math.round(Number(o.total_usd || 0) * rate)
       }));
     }
-    if (d.ingredients) state.ingredients = d.ingredients;
-    if (d.recipes) state.recipes = d.recipes;
-    if (d.expenses) state.expenses = d.expenses;
-    if (d.approvals) state.approvals = d.approvals;
+    if (Array.isArray(d.ingredients)) state.ingredients = d.ingredients;
+    if (Array.isArray(d.recipes)) state.recipes = d.recipes;
+    if (Array.isArray(d.expenses)) {
+      state.expenses = d.expenses.map(e => ({
+        ...e,
+        amount_khr: e.amount_khr !== undefined && e.amount_khr !== '' && Number(e.amount_khr) > 0
+          ? Math.round(Number(e.amount_khr))
+          : Math.round(Number(e.amount_usd || e.Amount || 0) * rate)
+      }));
+    }
+
     saveLocal();
     renderAll();
-    if (showAlert) alert('Synced from server');
+    if (showAlert) alert(`✅ ទាញទិន្នន័យពី Sheet បានជោគជ័យ (វិក្កយបត្រ៖ ${state.orders.length})`);
   } catch (e) {
-    if (showAlert) alert(e.message);
+    if (showAlert) alert('❌ ទាញទិន្នន័យបរាជ័យ៖ ' + e.message);
   }
-}
-
-function playBeep() {
-  if (!kdsSoundOn) return;
-  try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const osc = ctx.createOscillator();
-    osc.type = 'sine';
-    osc.frequency.value = 880;
-    osc.connect(ctx.destination);
-    osc.start();
-    setTimeout(() => osc.stop(), 180);
-  } catch (e) {}
 }
 
 function renderCategories() {
@@ -498,7 +572,7 @@ async function checkoutOrder(doPrint) {
     payment_method: document.getElementById('payMethod')?.value || 'Cash',
     order_type: state.orderType || 'Takeaway',
     created_at: now.toISOString(),
-    status: 'NEW',
+    status: 'COMPLETED',
     synced: false,
     items: cart.map(x => ({ ...x })),
     items_summary: cart.map(x => `${x.name}${x.size ? ' (' + x.size + ')' : ''} x${x.qty}`).join(', ')
@@ -517,7 +591,6 @@ async function checkoutOrder(doPrint) {
   cart = [];
   if (document.getElementById('cashReceived')) document.getElementById('cashReceived').value = '';
   renderAll();
-  playBeep();
   await syncOfflineQueue(false);
 }
 
@@ -543,6 +616,7 @@ async function syncOfflineQueue(showFeedback) {
   state.offlineQueue = remaining;
   saveLocal();
   renderOrdersTable();
+  renderSalesPage();
   if (showFeedback) alert(`ធ្វើសមកាលកម្មរួចរាល់។ នៅសល់ Queue: ${state.offlineQueue.length}`);
 }
 
@@ -559,11 +633,50 @@ function renderOrdersTable() {
         <td>${o.items_summary || ''}</td>
         <td><strong>${fmtMoney(khr)}</strong></td>
         <td>${o.payment_method}</td>
-        <td>${o.status || 'NEW'}</td>
+        <td>${o.status || 'COMPLETED'}</td>
         <td>${o.synced ? '✅' : '⏳'}</td>
       </tr>
     `;
   }).join('');
+}
+
+function renderSalesPage() {
+  const tbody = document.getElementById('salesPageTbody');
+  const sumBar = document.getElementById('salesSummaryBar');
+  if (!tbody) return;
+
+  const fDate = document.getElementById('salesDateFilter')?.value || '';
+  const q = (document.getElementById('salesSearchInput')?.value || '').trim().toLowerCase();
+  const rate = Number(state.exchangeRate || DEFAULT_RATE);
+
+  const list = state.orders.filter(o => {
+    const matchDate = !fDate || String(o.created_at || '').slice(0, 10) === fDate;
+    const hay = `${o.order_code || ''} ${o.items_summary || ''} ${o.payment_method || ''} ${o.order_type || ''}`.toLowerCase();
+    const matchQ = !q || hay.includes(q);
+    return matchDate && matchQ;
+  });
+
+  const totalKhr = list.reduce((s, o) => s + (o.total_khr ? Math.round(Number(o.total_khr)) : Math.round(Number(o.total_usd || 0) * rate)), 0);
+  if (sumBar) {
+    sumBar.textContent = `វិក្កយបត្រ៖ ${list.length} | ចំណូលសរុប៖ ${fmtMoney(totalKhr)}`;
+  }
+
+  tbody.innerHTML = list.length ? list.map(o => {
+    const khr = o.total_khr ? Math.round(Number(o.total_khr)) : Math.round(Number(o.total_usd || 0) * rate);
+    const dt = o.created_at ? new Date(o.created_at).toLocaleString('km-KH') : '-';
+    return `
+      <tr>
+        <td><strong>${o.order_code || '-'}</strong></td>
+        <td>${dt}</td>
+        <td>${o.order_type || 'Takeaway'}</td>
+        <td>${o.items_summary || ''}</td>
+        <td><strong>${fmtMoney(khr)}</strong></td>
+        <td>${o.payment_method || 'Cash'}</td>
+        <td>${o.status || 'COMPLETED'}</td>
+        <td>${o.synced ? '✅' : '⏳'}</td>
+      </tr>
+    `;
+  }).join('') : '<tr><td colspan="8" style="color:var(--muted);">មិនទាន់មានទិន្នន័យប្រវត្តិលក់ទេ</td></tr>';
 }
 
 function renderMenuManager() {
@@ -676,45 +789,6 @@ async function deleteMenuItem(id) {
   if (navigator.onLine && state.apiUrl && state.token) {
     try { await callBackend({ action: 'delete_product', id }); } catch (err) { alert(err.message); }
   }
-}
-
-function renderKds() {
-  const board = document.getElementById('kdsBoard');
-  if (!board) return;
-  const active = state.orders.filter(o => ['NEW', 'PREPARING', 'READY'].includes(String(o.status || 'NEW').toUpperCase()));
-  board.innerHTML = active.length ? active.map(o => {
-    const mins = Math.max(0, Math.floor((Date.now() - new Date(o.created_at).getTime()) / 60000));
-    return `
-      <div class="kds-card">
-        <div class="row-flex" style="justify-content:space-between;">
-          <strong>${o.order_code}</strong>
-          <span>⏱ ${mins} នាទី</span>
-        </div>
-        <div style="margin:8px 0;">${o.items_summary || ''}</div>
-        <div class="row-flex">
-          <button class="chip" onclick="setOrderStatus('${o.order_code}','PREPARING')">កំពុងឆុង</button>
-          <button class="chip primary" onclick="setOrderStatus('${o.order_code}','READY')">រួចរាល់</button>
-          <button class="chip" onclick="setOrderStatus('${o.order_code}','COMPLETED')">បញ្ចប់</button>
-        </div>
-      </div>
-    `;
-  }).join('') : '<div style="color:var(--muted);">មិនទាន់មានការកុម្ម៉ង់ត្រូវឆុងទេ</div>';
-}
-
-async function setOrderStatus(code, status) {
-  const o = state.orders.find(x => x.order_code === code);
-  if (o) o.status = status;
-  saveLocal();
-  renderKds();
-  if (navigator.onLine && state.apiUrl && state.token) {
-    try { await callBackend({ action: 'update_order_status', order_code: code, status }); } catch (e) {}
-  }
-}
-
-function toggleKdsSound() {
-  kdsSoundOn = !kdsSoundOn;
-  const el = document.getElementById('kdsSoundState');
-  if (el) el.textContent = kdsSoundOn ? 'ON' : 'OFF';
 }
 
 function renderDashboard() {
@@ -896,6 +970,7 @@ function restoreBackupJson(e) {
 }
 
 function renderAll() {
+  applyLanguage();
   applyRoleAccess();
   if (document.getElementById('cfgApiUrl')) document.getElementById('cfgApiUrl').value = state.apiUrl || '';
   if (document.getElementById('cfgRate')) document.getElementById('cfgRate').value = state.exchangeRate || DEFAULT_RATE;
@@ -904,8 +979,8 @@ function renderAll() {
   renderProducts();
   renderCart();
   renderOrdersTable();
+  renderSalesPage();
   renderMenuManager();
-  renderKds();
   renderDashboard();
   renderInventoryAndRecipes();
 }
