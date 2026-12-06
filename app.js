@@ -1,4 +1,4 @@
-const STORAGE_KEY = 'sak_coffee_ai_state_khr_4000_v3';
+const STORAGE_KEY = 'sak_coffee_ai_state_khr_4000_v4';
 const DEFAULT_RATE = 4000;
 
 const CASHIER_PASS = '1111';
@@ -305,17 +305,17 @@ async function loginServer() {
       return;
     }
 
-    const emailVal = document.getElementById('authEmail')?.value.trim() || '';
+    const userIdVal = String(document.getElementById('authEmail')?.value || '').trim();
     if (!state.apiUrl) {
       alert('❌ សូមដាក់ Google Apps Script Web App URL (/exec) ក្នុង Settings ជាមុនសិន!');
       return;
     }
-    if (!emailVal) {
-      alert('❌ សូមបញ្ចូល Email ដែលមានក្នុង Tab users របស់ Google Sheet!');
+    if (!userIdVal) {
+      alert('❌ សូមបញ្ចូល User Name (ឧ. 1 សម្រាប់ CASHIER ឬ 2 សម្រាប់ OWNER)!');
       return;
     }
 
-    const res = await callBackend({ action: 'login', email: emailVal, pin: enteredPin });
+    const res = await callBackend({ action: 'login', email: userIdVal, username: userIdVal, pin: enteredPin });
     state.token = res.token;
     state.role = chosenRole;
     saveLocal();
