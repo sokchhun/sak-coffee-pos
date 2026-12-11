@@ -135,6 +135,7 @@
     .chip {
       padding: 4px 9px; border-radius: 6px; border: 1px solid var(--border);
       background: var(--surface-2); color: var(--ink); font-size: 11px; font-weight: 600;
+      white-space: nowrap;
     }
     .chip.on { background: var(--coffee-2); color: #fff; border-color: var(--coffee-2); }
     .chip.danger { color: var(--err); }
@@ -161,9 +162,11 @@
     .kpi .val { font-size: 20px; font-weight: 800; margin-top: 4px; }
     .kpi .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
 
+    .table-wrap { width: 100%; overflow-x: auto; border-radius: 10px; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: left; }
-    th { color: var(--muted); font-size: 12px; }
+    th, td { padding: 10px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+    th { color: var(--muted); font-size: 12px; white-space: nowrap; background: var(--surface-2); }
+    td.nowrap { white-space: nowrap; }
     .row-flex { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
     .banner-ok {
@@ -262,7 +265,7 @@
               <strong>តារាងប្រវត្តិលក់ថ្ងៃនេះ (៛)</strong>
               <button type="button" class="chip" onclick="exportOrdersCsv()">ទាញចេញ CSV</button>
             </div>
-            <div style="overflow:auto;">
+            <div class="table-wrap">
               <table>
                 <thead>
                   <tr>
@@ -338,10 +341,11 @@
             <input id="salesSearchInput" placeholder="ស្វែងរកលេខវិក្កយបត្រ ឬមុខទំនិញ" oninput="renderSalesPage()" />
             <button type="button" class="chip" onclick="salesShowAll=false;document.getElementById('salesDateFilter').value=getLocalTodayStr_();renderSalesPage();">ថ្ងៃនេះ</button>
             <button type="button" class="chip" id="btnShowAllSales" onclick="salesShowAll=true;document.getElementById('salesDateFilter').value='';renderSalesPage();">បង្ហាញទាំងអស់</button>
+            <button type="button" class="chip" onclick="pullServerBootstrap(true)">ទាញពី Sheet</button>
             <button type="button" class="chip" onclick="exportOrdersCsv()">ទាញចេញ CSV</button>
           </div>
         </div>
-        <div style="overflow:auto;">
+        <div class="table-wrap">
           <table>
             <thead>
               <tr>
@@ -398,7 +402,7 @@
 
         <div class="card">
           <strong>បញ្ជីមុខទំនិញទាំងអស់</strong>
-          <div style="overflow:auto;max-height:560px;margin-top:8px;">
+          <div class="table-wrap" style="max-height:560px;overflow:auto;margin-top:8px;">
             <table>
               <thead>
                 <tr><th>ល.រ</th><th>រូប</th><th>ឈ្មោះ</th><th>ប្រភេទ</th><th>តម្លៃ (៛)</th><th>ដើម (៛)</th><th>ស្ថានភាព</th><th>សកម្មភាព</th></tr>
@@ -430,7 +434,7 @@
 
         <div class="kpi-grid" id="reportKpiGrid"></div>
 
-        <div style="overflow:auto;margin-top:10px;">
+        <div class="table-wrap" style="margin-top:10px;">
           <table>
             <thead>
               <tr>
@@ -494,7 +498,7 @@
 
           <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
           <strong>បញ្ជីស្តុកវត្ថុធាតុដើម & កែសម្រួល (+/-)</strong>
-          <div style="overflow:auto;margin-top:8px;">
+          <div class="table-wrap" style="margin-top:8px;">
             <table>
               <thead><tr><th>ឈ្មោះ</th><th>ស្តុក</th><th>ឯកតា</th><th>អប្បបរមា</th><th>ថ្លៃដើម (៛)</th><th>សកម្មភាព</th></tr></thead>
               <tbody id="invTbody"></tbody>
@@ -523,7 +527,7 @@
 
           <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
           <strong>តារាងរូបមន្តផ្សំ</strong>
-          <div style="overflow:auto;margin-top:8px;">
+          <div class="table-wrap" style="margin-top:8px;">
             <table>
               <thead><tr><th>មុខទំនិញ</th><th>ទំហំ</th><th>វត្ថុធាតុដើម</th><th>បរិមាណ</th><th>សកម្មភាព</th></tr></thead>
               <tbody id="recipeTbody"></tbody>
@@ -593,7 +597,16 @@
   <div id="printArea"></div>
 
   <script>
-    const STORAGE_KEY = 'sak_coffee_pos_state_km_v5';
+    const STORAGE_KEY = 'sak_coffee_pos_state_km_v6';
+    const LEGACY_KEYS = [
+      'sak_coffee_pos_state_km_v5',
+      'sak_coffee_pos_state_km_v4',
+      'sak_coffee_pos_state_km_v3',
+      'sak_coffee_pos_state_km_v2',
+      'sak_coffee_pos_state_0612_v2',
+      'sak_coffee_pos_state_0612_v1',
+      'sak_coffee_pos_state_khr'
+    ];
     const SAVED_URL_KEY = 'sak_coffee_saved_api_url';
     const SAVED_RATE_KEY = 'sak_coffee_saved_rate';
     const DEFAULT_RATE = 4000;
@@ -711,7 +724,7 @@
     function getOrderKhr_(o) {
       const rate = Number(state.exchangeRate || DEFAULT_RATE);
       const khr = parseNumClean_(o && o.total_khr);
-      if (khr > 0) return Math.round(khr);
+      if (khr > 0 && khr < 10000000) return Math.round(khr);
       const usd = parseNumClean_(o && (o.total_usd || o.total));
       if (usd > 0) return Math.round(usd * rate);
       return 0;
@@ -730,12 +743,22 @@
 
     function getOrderDayStr_(isoOrStr) {
       if (!isoOrStr) return '';
-      const dt = new Date(isoOrStr);
+      const s = String(isoOrStr).trim();
+      if (s.startsWith('[')) return '';
+      const dt = new Date(s);
       if (!isNaN(dt.getTime())) {
         return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
       }
-      const s = String(isoOrStr);
       return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : '';
+    }
+
+    function formatOrderDateTime_(isoOrStr) {
+      if (!isoOrStr) return '—';
+      const s = String(isoOrStr).trim();
+      if (s.startsWith('[')) return '—';
+      const dt = new Date(s);
+      if (!isNaN(dt.getTime())) return dt.toLocaleString('km-KH');
+      return s;
     }
 
     function loadState() {
@@ -744,8 +767,22 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) loaded = JSON.parse(raw);
       } catch (e) {}
+
+      const legacyOrders = [];
+      const legacyExpenses = [];
+      LEGACY_KEYS.forEach(k => {
+        try {
+          const r = localStorage.getItem(k);
+          if (!r) return;
+          const obj = JSON.parse(r);
+          if (obj && Array.isArray(obj.orders)) legacyOrders.push(...obj.orders);
+          if (obj && Array.isArray(obj.expenses)) legacyExpenses.push(...obj.expenses);
+        } catch (e) {}
+      });
+
       const savedUrl = localStorage.getItem(SAVED_URL_KEY) || DEFAULT_API_URL;
       const savedRate = Number(localStorage.getItem(SAVED_RATE_KEY) || DEFAULT_RATE);
+
       if (loaded) {
         loaded.apiUrl = loaded.apiUrl || savedUrl;
         loaded.exchangeRate = savedRate || DEFAULT_RATE;
@@ -753,8 +790,11 @@
         if (!Array.isArray(loaded.ingredients)) loaded.ingredients = [];
         if (!Array.isArray(loaded.recipes)) loaded.recipes = [];
         if (!Array.isArray(loaded.expenses)) loaded.expenses = [];
+        loaded.orders = mergeOrdersByCode_(loaded.orders || [], legacyOrders, loaded.offlineQueue || []);
+        if (legacyExpenses.length && !loaded.expenses.length) loaded.expenses = legacyExpenses;
         return loaded;
       }
+
       return {
         dark: false,
         role: 'OWNER',
@@ -767,7 +807,7 @@
           { id: 1, name: 'បញ្ចុះតម្លៃសិស្ស (10%)', type: 'percent', value: 10 },
           { id: 2, name: 'យកកែវមកផ្ទាល់ (-1,000៛)', type: 'fixed_khr', value: 1000 }
         ],
-        orders: [],
+        orders: mergeOrdersByCode_(legacyOrders, [], []),
         offlineQueue: [],
         ingredients: [
           { id: 'ING-1', name: 'គ្រាប់កាហ្វេ (Espresso Beans)', unit: 'g', stock_qty: 2000, min_stock_qty: 400, unit_cost_khr: 80 },
@@ -779,7 +819,7 @@
           { id: 'RCP-2', product_id: 8, size: 'M', ingredient_id: 'ING-2', qty_required: 150 },
           { id: 'RCP-3', product_id: 8, size: 'M', ingredient_id: 'ING-3', qty_required: 100 }
         ],
-        expenses: []
+        expenses: legacyExpenses
       };
     }
 
@@ -852,7 +892,7 @@
       document.getElementById('view-' + tab)?.classList.add('active');
       document.querySelectorAll('.nav-group button').forEach(b => b.classList.remove('active-tab'));
       if (btn) btn.classList.add('active-tab');
-      if ((tab === 'sales' || tab === 'dashboard' || tab === 'reports') && navigator.onLine && state.token) {
+      if ((tab === 'sales' || tab === 'dashboard' || tab === 'reports') && navigator.onLine) {
         pullServerBootstrap(false);
       }
       renderAll();
@@ -912,20 +952,23 @@
 
     function mergeOrdersByCode_(serverOrders, localOrders, queueOrders) {
       const map = new Map();
-      (serverOrders || []).forEach(o => map.set(String(o.order_code || o.id), { ...o, synced: true }));
+      (serverOrders || []).forEach(o => {
+        const k = String(o.order_code || o.id || '').trim();
+        if (k) map.set(k, { ...o, synced: true });
+      });
       (localOrders || []).forEach(o => {
-        const k = String(o.order_code || o.id);
-        if (!map.has(k)) map.set(k, o);
+        const k = String(o.order_code || o.id || '').trim();
+        if (k && !map.has(k)) map.set(k, o);
       });
       (queueOrders || []).forEach(o => {
-        const k = String(o.order_code || o.id);
-        if (!map.has(k)) map.set(k, { ...o, synced: false });
+        const k = String(o.order_code || o.id || '').trim();
+        if (k && !map.has(k)) map.set(k, { ...o, synced: false });
       });
       return Array.from(map.values()).sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
     }
 
     async function pullServerBootstrap(showAlert) {
-      if (!navigator.onLine || !state.token || isSyncing) return;
+      if (!navigator.onLine || isSyncing) return;
       isSyncing = true;
       try {
         const res = await callBackend({ action: 'bootstrap' });
@@ -1140,12 +1183,16 @@
       }
       const sum = String(o.items_summary || o.item_name || o.product_name || '').trim();
       if (sum && !sum.startsWith('[')) return sum;
-      const rawJson = String(o.items_json || '').trim();
+      const rawJson = String(o.items_json || sum || '').trim();
       if (rawJson.startsWith('[')) {
         try {
           const arr = JSON.parse(rawJson);
           if (Array.isArray(arr) && arr.length) {
-            return arr.map(it => `${String(it.name || it.product_name || '').trim()} x${it.qty || 1}`).filter(Boolean).join(', ') || '—';
+            return arr.map(it => {
+              const nm = String(it.name || it.product_name || '').trim();
+              const mod = [it.size, it.sugar_level].filter(Boolean).join(', ');
+              return `${nm}${mod ? ' (' + mod + ')' : ''} x${it.qty || 1}`;
+            }).filter(Boolean).join(', ') || '—';
           }
         } catch (e) {}
       }
@@ -1155,7 +1202,7 @@
     function printReceiptByOrder(o) {
       if (!o) return;
       const totalKhr = getOrderKhr_(o);
-      const dt = o.created_at ? new Date(o.created_at).toLocaleString('km-KH') : new Date().toLocaleString('km-KH');
+      const dt = formatOrderDateTime_(o.created_at);
       const linesHtml = Array.isArray(o.items) && o.items.length
         ? o.items.map(it => `<div style="display:flex;justify-content:space-between;margin:4px 0;"><span>${it.name} x${it.qty || 1}</span><strong>${fmtMoney(it.unit_price_khr * (it.qty || 1))}</strong></div>`).join('')
         : `<div style="margin:4px 0;">${getOrderItemsText_(o)}</div>`;
@@ -1223,11 +1270,10 @@
 
     async function syncOfflineQueue(showFeedback) {
       if (!navigator.onLine) { if (showFeedback) alert('ដាច់អ៊ីនធឺណិត'); return; }
-      if (!state.token) { if (showFeedback) alert('បានរក្សាទុកក្នុងម៉ាស៊ីន។ ចុចប៊ូតុង Role ➔ ចូលតាម Server ដើម្បីបញ្ជូនទៅ Sheet'); return; }
       const rem = [];
       for (const ord of state.offlineQueue) {
         try {
-          await callBackend({ action: 'create_order', order: ord });
+          await callBackend({ action: 'create_order', order: ord, notify_telegram: true });
           const f = state.orders.find(o => o.order_code === ord.order_code);
           if (f) f.synced = true;
         } catch (e) { rem.push(ord); }
@@ -1245,13 +1291,13 @@
         const safeCode = String(o.order_code || '').replace(/'/g, "\\'");
         return `
           <tr>
-            <td><strong>${o.order_code}</strong></td>
-            <td>${o.created_at ? new Date(o.created_at).toLocaleTimeString('km-KH') : '-'}</td>
+            <td class="nowrap"><strong>${o.order_code}</strong></td>
+            <td class="nowrap">${formatOrderDateTime_(o.created_at)}</td>
             <td>${getOrderItemsText_(o)}</td>
-            <td><strong>${fmtMoney(getOrderKhr_(o))}</strong></td>
-            <td>${o.payment_method}</td>
-            <td>${o.synced ? 'រួចរាល់ ✅' : 'រង់ចាំ ⏳'}</td>
-            <td><button type="button" class="chip" onclick="reprintOrder('${safeCode}')">🖨️ ព្រីន</button></td>
+            <td class="nowrap"><strong>${fmtMoney(getOrderKhr_(o))}</strong></td>
+            <td class="nowrap">${o.payment_method || 'Cash'}</td>
+            <td class="nowrap">${o.synced ? 'រួចរាល់ ✅' : 'រង់ចាំ ⏳'}</td>
+            <td class="nowrap"><button type="button" class="chip" onclick="reprintOrder('${safeCode}')">🖨️ ព្រីន</button></td>
           </tr>
         `;
       }).join('') || '<tr><td colspan="7" style="color:var(--muted);">មិនទាន់មានវិក្កយបត្រថ្ងៃនេះទេ</td></tr>';
@@ -1285,15 +1331,15 @@
         const safeCode = String(o.order_code || '').replace(/'/g, "\\'");
         return `
           <tr>
-            <td><strong>${o.order_code || '-'}</strong></td>
-            <td>${o.created_at ? new Date(o.created_at).toLocaleString('km-KH') : '-'}</td>
-            <td>${o.order_type || 'Takeaway'}</td>
+            <td class="nowrap"><strong>${o.order_code || '-'}</strong></td>
+            <td class="nowrap">${formatOrderDateTime_(o.created_at)}</td>
+            <td class="nowrap">${o.order_type || 'Takeaway'}</td>
             <td>${getOrderItemsText_(o)}</td>
-            <td><strong>${fmtMoney(getOrderKhr_(o))}</strong></td>
-            <td>${o.payment_method || 'Cash'}</td>
-            <td>${o.status || 'COMPLETED'}</td>
-            <td>${o.synced ? '✅' : '⏳'}</td>
-            <td><button type="button" class="chip" onclick="reprintOrder('${safeCode}')">🖨️ ព្រីន</button></td>
+            <td class="nowrap"><strong>${fmtMoney(getOrderKhr_(o))}</strong></td>
+            <td class="nowrap">${o.payment_method || 'Cash'}</td>
+            <td class="nowrap">${o.status || 'COMPLETED'}</td>
+            <td class="nowrap">${o.synced ? '✅' : '⏳'}</td>
+            <td class="nowrap"><button type="button" class="chip" onclick="reprintOrder('${safeCode}')">🖨️ ព្រីន</button></td>
           </tr>
         `;
       }).join('') : `<tr><td colspan="9" style="color:var(--muted);">មិនទាន់មានទិន្នន័យសម្រាប់លក្ខខណ្ឌនេះទេ</td></tr>`;
@@ -1333,14 +1379,14 @@
         const catName = CATEGORIES.find(c => Number(c.id) === Number(p.category_id))?.name || p.category_id;
         return `
           <tr>
-            <td>${p.id}</td>
-            <td><img src="${getItemImage(p)}" style="width:42px;height:42px;object-fit:cover;border-radius:6px;" onerror="this.style.display='none'" /></td>
+            <td class="nowrap">${p.id}</td>
+            <td class="nowrap"><img src="${getItemImage(p)}" style="width:42px;height:42px;object-fit:cover;border-radius:6px;" onerror="this.style.display='none'" /></td>
             <td><strong>${p.name}</strong></td>
-            <td>${catName}</td>
-            <td>${fmtMoney(p.price_khr)}</td>
-            <td>${fmtMoney(p.cost_khr)}</td>
-            <td>${p.is_available === false ? '⛔' : '✅'}</td>
-            <td><button type="button" class="chip" onclick="editMenuItem('${p.id}')">កែ</button></td>
+            <td class="nowrap">${catName}</td>
+            <td class="nowrap">${fmtMoney(p.price_khr)}</td>
+            <td class="nowrap">${fmtMoney(p.cost_khr)}</td>
+            <td class="nowrap">${p.is_available === false ? '⛔' : '✅'}</td>
+            <td class="nowrap"><button type="button" class="chip" onclick="editMenuItem('${p.id}')">កែ</button></td>
           </tr>
         `;
       }).join('');
@@ -1456,11 +1502,11 @@
         const oCost = calcOrderCostKhr_(o);
         return `
           <tr>
-            <td><strong>${o.order_code || '-'}</strong><br/><span style="font-size:11px;color:var(--muted);">${o.created_at ? new Date(o.created_at).toLocaleString('km-KH') : '-'}</span></td>
+            <td class="nowrap"><strong>${o.order_code || '-'}</strong><br/><span style="font-size:11px;color:var(--muted);">${formatOrderDateTime_(o.created_at)}</span></td>
             <td>${getOrderItemsText_(o)}</td>
-            <td><strong>${fmtMoney(oRev)}</strong></td>
-            <td>${fmtMoney(oCost)}</td>
-            <td><strong>${fmtMoney(oRev - oCost)}</strong></td>
+            <td class="nowrap"><strong>${fmtMoney(oRev)}</strong></td>
+            <td class="nowrap">${fmtMoney(oCost)}</td>
+            <td class="nowrap"><strong>${fmtMoney(oRev - oCost)}</strong></td>
           </tr>
         `;
       }).join('') : `<tr><td colspan="5" style="color:var(--muted);">មិនទាន់មានទិន្នន័យសម្រាប់ ${labelText} ទេ</td></tr>`;
@@ -1587,15 +1633,17 @@
         return `
           <tr>
             <td><strong>${i.name}</strong></td>
-            <td>${i.stock_qty}</td>
-            <td>${i.unit}</td>
-            <td>${i.min_stock_qty}</td>
-            <td>${fmtMoney(i.unit_cost_khr)}</td>
-            <td class="row-flex">
-              <button type="button" class="chip" onclick="adjustStockLocal('${safeId}', 100)">+100</button>
-              <button type="button" class="chip" onclick="adjustStockLocal('${safeId}', -100)">-100</button>
-              <button type="button" class="chip" onclick="editIngredientItem('${safeId}')">កែ</button>
-              <button type="button" class="chip danger" onclick="deleteIngredientItem('${safeId}')">លុប</button>
+            <td class="nowrap">${i.stock_qty}</td>
+            <td class="nowrap">${i.unit}</td>
+            <td class="nowrap">${i.min_stock_qty}</td>
+            <td class="nowrap">${fmtMoney(i.unit_cost_khr)}</td>
+            <td class="nowrap">
+              <div class="row-flex">
+                <button type="button" class="chip" onclick="adjustStockLocal('${safeId}', 100)">+100</button>
+                <button type="button" class="chip" onclick="adjustStockLocal('${safeId}', -100)">-100</button>
+                <button type="button" class="chip" onclick="editIngredientItem('${safeId}')">កែ</button>
+                <button type="button" class="chip danger" onclick="deleteIngredientItem('${safeId}')">លុប</button>
+              </div>
             </td>
           </tr>
         `;
@@ -1621,10 +1669,10 @@
         return `
           <tr>
             <td>${prod ? prod.name : r.product_id}</td>
-            <td>${r.size}</td>
+            <td class="nowrap">${r.size}</td>
             <td>${ing ? ing.name : r.ingredient_id}</td>
-            <td>${r.qty_required} ${ing ? ing.unit : ''}</td>
-            <td><button type="button" class="chip danger" onclick="deleteRecipeItem('${safeId}')">លុប</button></td>
+            <td class="nowrap">${r.qty_required} ${ing ? ing.unit : ''}</td>
+            <td class="nowrap"><button type="button" class="chip danger" onclick="deleteRecipeItem('${safeId}')">លុប</button></td>
           </tr>
         `;
       }).join('');
@@ -1834,7 +1882,7 @@
 
     function exportOrdersCsv() {
       const rows = [['លេខកូដ', 'កាលបរិច្ឆេទ', 'មុខទំនិញ', 'សរុប (រៀល)', 'ការទូទាត់', 'ស្ថានភាព', 'បញ្ជូន']];
-      state.orders.forEach(o => rows.push([o.order_code, o.created_at, getOrderItemsText_(o), getOrderKhr_(o), o.payment_method, o.status, o.synced]));
+      state.orders.forEach(o => rows.push([o.order_code, formatOrderDateTime_(o.created_at), getOrderItemsText_(o), getOrderKhr_(o), o.payment_method, o.status, o.synced]));
       const blob = new Blob([rows.map(r => r.map(x => `"${String(x ?? '').replace(/"/g, '""')}"`).join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -1860,6 +1908,7 @@
     }
 
     renderAll();
+    if (navigator.onLine) pullServerBootstrap(false);
   </script>
 </body>
 </html>
