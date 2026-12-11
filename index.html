@@ -228,6 +228,7 @@
       <button type="button" id="tab-pos" class="active-tab" onclick="switchTab('pos', this)">ផ្ទាំងលក់</button>
       <button type="button" id="tab-sales" onclick="switchTab('sales', this)">ប្រវត្តិលក់</button>
       <button type="button" id="tab-menu" onclick="switchTab('menu', this)">គ្រប់គ្រងម៉ឺនុយ</button>
+      <button type="button" id="tab-reports" onclick="switchTab('reports', this)">របាយការណ៍</button>
       <button type="button" id="tab-dashboard" onclick="switchTab('dashboard', this)">ហិរញ្ញវត្ថុម្ចាស់</button>
       <button type="button" id="tab-inventory" onclick="switchTab('inventory', this)">ស្តុក & រូបមន្ត</button>
       <button type="button" id="tab-ai" onclick="switchTab('ai', this)">ជំនួយការ AI</button>
@@ -242,6 +243,7 @@
   </header>
 
   <main>
+    <!-- ផ្ទាំងលក់ -->
     <section id="view-pos" class="view active">
       <div class="pos-layout">
         <div>
@@ -321,18 +323,21 @@
       </div>
     </section>
 
+    <!-- ផ្ទាំងប្រវត្តិលក់ (បង្ហាញតាមថ្ងៃ ហើយរើសថ្ងៃខែមើលប្រវត្តិចាស់ៗ) -->
     <section id="view-sales" class="view">
       <div id="salesStockAlert"></div>
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
           <div>
-            <strong style="font-size:16px;" id="salesHeadingTitle">ប្រវត្តិលក់ទាំងអស់ (៛)</strong>
+            <strong style="font-size:16px;" id="salesHeadingTitle">ប្រវត្តិលក់ប្រចាំថ្ងៃ (៛)</strong>
             <div id="salesSummaryBar" style="font-size:12px;color:var(--muted);margin-top:3px;">វិក្កយបត្រ៖ 0 | ចំណូលសរុប៖ 0 ៛</div>
           </div>
           <div class="row-flex">
+            <label style="font-size:12px;color:var(--muted);">រើសថ្ងៃខែ៖</label>
             <input type="date" id="salesDateFilter" onchange="salesShowAll=false;renderSalesPage();" />
             <input id="salesSearchInput" placeholder="ស្វែងរកលេខវិក្កយបត្រ ឬមុខទំនិញ" oninput="renderSalesPage()" />
-            <button type="button" class="chip" onclick="salesShowAll=true;document.getElementById('salesDateFilter').value='';renderSalesPage();">បង្ហាញទាំងអស់</button>
+            <button type="button" class="chip" onclick="salesShowAll=false;document.getElementById('salesDateFilter').value=getLocalTodayStr_();renderSalesPage();">ថ្ងៃនេះ</button>
+            <button type="button" class="chip" id="btnShowAllSales" onclick="salesShowAll=true;document.getElementById('salesDateFilter').value='';renderSalesPage();">បង្ហាញទាំងអស់</button>
             <button type="button" class="chip" onclick="exportOrdersCsv()">ទាញចេញ CSV</button>
           </div>
         </div>
@@ -357,10 +362,11 @@
       </div>
     </section>
 
+    <!-- ផ្ទាំងគ្រប់គ្រងម៉ឺនុយ (បញ្ចូលទំនិញថ្មី និងកែ/ដាក់រូបទំនិញ) -->
     <section id="view-menu" class="view">
       <div class="grid-2">
         <div class="card">
-          <strong>បន្ថែម / កែប្រែមុខទំនិញ (៛)</strong>
+          <strong>បញ្ចូលទំនិញថ្មី / កែប្រែមុខទំនិញ & រូបភាព (៛)</strong>
           <form id="menuForm" onsubmit="submitMenuForm(event)" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
             <input type="hidden" id="menuEditId" />
             <input id="menuName" placeholder="ឈ្មោះមុខទំនិញ" required />
@@ -369,7 +375,13 @@
               <input id="menuPrice" type="number" step="100" placeholder="តម្លៃលក់ (រៀល ៛)" required style="flex:1;" />
               <input id="menuCost" type="number" step="100" placeholder="ថ្លៃដើម (រៀល ៛)" required style="flex:1;" />
             </div>
-            <input id="menuImageUrl" placeholder="តំណភ្ជាប់រូបភាពទំនិញ (URL រូបភាព)" />
+            <label style="font-size:12px;color:var(--muted);font-weight:600;">រូបភាពទំនិញ (ដាក់ Link URL ឬជ្រើសរូបពីម៉ាស៊ីន)</label>
+            <input id="menuImageUrl" placeholder="តំណភ្ជាប់រូបភាពទំនិញ (URL រូបភាព)" oninput="previewMenuImage()" />
+            <input type="file" id="menuImageFile" accept="image/*" onchange="handleMenuFileUpload(event)" />
+            <div id="menuImgPreviewWrap" style="display:flex;align-items:center;gap:10px;">
+              <img id="menuImgPreview" src="" alt="រូបភាពមុខទំនិញ" style="width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--border);display:none;" />
+              <span id="menuImgHint" style="font-size:12px;color:var(--muted);">បើមិនដាក់រូប ប្រព័ន្ធនឹងប្រើរូបតាមឈ្មោះមុខទំនិញ</span>
+            </div>
             <select id="menuManual">
               <option value="">តម្លៃថេរតាមម៉ឺនុយ</option>
               <option value="price">បញ្ចូលតម្លៃដោយដៃ</option>
@@ -386,7 +398,7 @@
 
         <div class="card">
           <strong>បញ្ជីមុខទំនិញទាំងអស់</strong>
-          <div style="overflow:auto;max-height:540px;margin-top:8px;">
+          <div style="overflow:auto;max-height:560px;margin-top:8px;">
             <table>
               <thead>
                 <tr><th>ល.រ</th><th>រូប</th><th>ឈ្មោះ</th><th>ប្រភេទ</th><th>តម្លៃ (៛)</th><th>ដើម (៛)</th><th>ស្ថានភាព</th><th>សកម្មភាព</th></tr>
@@ -398,6 +410,43 @@
       </div>
     </section>
 
+    <!-- ផ្ទាំងរបាយការណ៍ប្រចាំថ្ងៃ ប្រចាំខែ ឆ្នាំ -->
+    <section id="view-reports" class="view">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+          <strong style="font-size:16px;">របាយការណ៍លក់ និងហិរញ្ញវត្ថុ (ប្រចាំថ្ងៃ / ប្រចាំខែ / ប្រចាំឆ្នាំ • ៛)</strong>
+          <div class="row-flex">
+            <select id="reportPeriodType" onchange="onReportPeriodChange()">
+              <option value="day">ប្រចាំថ្ងៃ (Daily)</option>
+              <option value="month">ប្រចាំខែ (Monthly)</option>
+              <option value="year">ប្រចាំឆ្នាំ (Yearly)</option>
+            </select>
+            <input type="date" id="reportDateInput" onchange="renderReportsView()" />
+            <input type="month" id="reportMonthInput" style="display:none;" onchange="renderReportsView()" />
+            <select id="reportYearInput" style="display:none;" onchange="renderReportsView()"></select>
+          </div>
+        </div>
+
+        <div class="kpi-grid" id="reportKpiGrid"></div>
+
+        <div style="overflow:auto;margin-top:10px;">
+          <table>
+            <thead>
+              <tr>
+                <th>កាលបរិច្ឆេទ / លេខកូដ</th>
+                <th>មុខទំនិញ</th>
+                <th>ចំណូល (៛)</th>
+                <th>ថ្លៃដើម & ចំណាយ (៛)</th>
+                <th>ចំណេញសុទ្ធ (៛)</th>
+              </tr>
+            </thead>
+            <tbody id="reportTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ផ្ទាំងហិរញ្ញវត្ថុម្ចាស់ -->
     <section id="view-dashboard" class="view">
       <div id="alertBanner"></div>
       <div class="kpi-grid" id="kpiGrid"></div>
@@ -415,6 +464,7 @@
       </div>
     </section>
 
+    <!-- ផ្ទាំងស្តុក និងរូបមន្ត -->
     <section id="view-inventory" class="view">
       <div class="grid-2">
         <div class="card">
@@ -482,6 +532,7 @@
       </div>
     </section>
 
+    <!-- ផ្ទាំងជំនួយការ AI -->
     <section id="view-ai" class="view">
       <div class="card">
         <strong>🤖 ជំនួយការ AI — ស័ក្តិ កាហ្វេ (៛)</strong>
@@ -499,6 +550,7 @@
       </div>
     </section>
 
+    <!-- ផ្ទាំងកំណត់ប្រព័ន្ធ -->
     <section id="view-settings" class="view">
       <div class="card">
         <strong>កំណត់ប្រព័ន្ធ និងការតភ្ជាប់</strong>
@@ -539,7 +591,7 @@
   <div id="printArea"></div>
 
   <script>
-    const STORAGE_KEY = 'sak_coffee_pos_state_km_v3';
+    const STORAGE_KEY = 'sak_coffee_pos_state_km_v4';
     const SAVED_URL_KEY = 'sak_coffee_saved_api_url';
     const SAVED_RATE_KEY = 'sak_coffee_saved_rate';
     const DEFAULT_RATE = 4000;
@@ -645,7 +697,7 @@
     let state = loadState();
     let cart = [];
     let activeCat = 'all';
-    let salesShowAll = true;
+    let salesShowAll = false;
     let isSyncing = false;
 
     function parseNumClean_(v) {
@@ -752,7 +804,7 @@
       const isCashier = String(state.role || 'OWNER').toUpperCase() === 'CASHIER';
       const posTab = document.getElementById('tab-pos');
       const salesTab = document.getElementById('tab-sales');
-      const ownerTabs = ['tab-menu', 'tab-dashboard', 'tab-inventory', 'tab-ai', 'tab-settings'];
+      const ownerTabs = ['tab-menu', 'tab-reports', 'tab-dashboard', 'tab-inventory', 'tab-ai', 'tab-settings'];
 
       if (posTab) posTab.style.display = isCashier ? '' : 'none';
       if (salesTab) salesTab.style.display = '';
@@ -798,7 +850,7 @@
       document.getElementById('view-' + tab)?.classList.add('active');
       document.querySelectorAll('.nav-group button').forEach(b => b.classList.remove('active-tab'));
       if (btn) btn.classList.add('active-tab');
-      if ((tab === 'sales' || tab === 'dashboard') && navigator.onLine && state.token) {
+      if ((tab === 'sales' || tab === 'dashboard' || tab === 'reports') && navigator.onLine && state.token) {
         pullServerBootstrap(false);
       }
       renderAll();
@@ -1209,14 +1261,19 @@
         ? `<div class="banner-warn">⚠️ ស្តុកជិតអស់៖ ${low.map(x => `${x.name} (${x.stock_qty} ${x.unit})`).join(', ')}</div>`
         : `<div class="banner-ok">✓ ស្តុកវត្ថុធាតុដើមស្ថិតក្នុងកម្រិតធម្មតា</div>`;
 
-      const fDate = salesShowAll ? '' : (document.getElementById('salesDateFilter')?.value || '');
+      const dateInp = document.getElementById('salesDateFilter');
+      if (!salesShowAll && dateInp && !dateInp.value) {
+        dateInp.value = getLocalTodayStr_();
+      }
+      const fDate = salesShowAll ? '' : (dateInp?.value || getLocalTodayStr_());
       const q = (document.getElementById('salesSearchInput')?.value || '').trim().toLowerCase();
-      document.getElementById('salesHeadingTitle').textContent = fDate
-        ? `ប្រវត្តិលក់ប្រចាំថ្ងៃ (${fDate} • ៛)`
-        : `ប្រវត្តិលក់ទាំងអស់ (៛)`;
+
+      document.getElementById('salesHeadingTitle').textContent = salesShowAll
+        ? 'ប្រវត្តិលក់ទាំងអស់ (៛)'
+        : `ប្រវត្តិលក់ប្រចាំថ្ងៃ (${fDate} • ៛)`;
 
       const list = state.orders.filter(o => {
-        const matchDate = !fDate || getOrderDayStr_(o.created_at) === fDate;
+        const matchDate = salesShowAll || getOrderDayStr_(o.created_at) === fDate;
         const txt = getOrderItemsText_(o);
         const matchQ = !q || `${o.order_code || ''} ${txt} ${o.payment_method || ''}`.toLowerCase().includes(q);
         return matchDate && matchQ;
@@ -1240,7 +1297,31 @@
             <td><button type="button" class="chip" onclick="reprintOrder('${safeCode}')">🖨️ ព្រីន</button></td>
           </tr>
         `;
-      }).join('') : '<tr><td colspan="9" style="color:var(--muted);">មិនទាន់មានទិន្នន័យទេ</td></tr>';
+      }).join('') : `<tr><td colspan="9" style="color:var(--muted);">មិនទាន់មានវិក្កយបត្រសម្រាប់ថ្ងៃ ${fDate} ទេ — អាចរើសថ្ងៃខែចាស់ៗនៅខាងលើ ឬចុច «បង្ហាញទាំងអស់»</td></tr>`;
+    }
+
+    function previewMenuImage() {
+      const urlVal = String(document.getElementById('menuImageUrl')?.value || '').trim();
+      const imgEl = document.getElementById('menuImgPreview');
+      if (!imgEl) return;
+      if (urlVal) {
+        imgEl.src = urlVal;
+        imgEl.style.display = 'inline-block';
+      } else {
+        imgEl.style.display = 'none';
+      }
+    }
+
+    function handleMenuFileUpload(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        const dataUrl = String(ev.target.result || '');
+        document.getElementById('menuImageUrl').value = dataUrl;
+        previewMenuImage();
+      };
+      reader.readAsDataURL(file);
     }
 
     function renderMenuManager() {
@@ -1275,6 +1356,7 @@
       document.getElementById('menuPrice').value = p.price_khr || 0;
       document.getElementById('menuCost').value = p.cost_khr || 0;
       document.getElementById('menuImageUrl').value = p.image_url || '';
+      previewMenuImage();
       document.getElementById('menuManual').value = p.manual_input || '';
       document.getElementById('menuSweetIce').checked = Boolean(p.has_sweet_ice);
       document.getElementById('menuAvail').checked = p.is_available !== false;
@@ -1284,6 +1366,7 @@
       document.getElementById('menuForm')?.reset();
       document.getElementById('menuEditId').value = '';
       document.getElementById('menuImageUrl').value = '';
+      previewMenuImage();
       document.getElementById('menuAvail').checked = true;
     }
 
@@ -1308,6 +1391,80 @@
       resetMenuForm();
       renderAll();
       alert('✅ បានរក្សាទុកមុខទំនិញ និងរូបភាពរួចរាល់!');
+    }
+
+    function initReportInputs_() {
+      const dInp = document.getElementById('reportDateInput');
+      const mInp = document.getElementById('reportMonthInput');
+      const ySel = document.getElementById('reportYearInput');
+      const today = getLocalTodayStr_();
+      if (dInp && !dInp.value) dInp.value = today;
+      if (mInp && !mInp.value) mInp.value = today.slice(0, 7);
+      if (ySel && !ySel.options.length) {
+        const curY = new Date().getFullYear();
+        const years = new Set([curY, curY - 1, curY - 2]);
+        state.orders.forEach(o => {
+          const ds = getOrderDayStr_(o.created_at);
+          if (ds.length >= 4) years.add(Number(ds.slice(0, 4)));
+        });
+        const sorted = Array.from(years).sort((a, b) => b - a);
+        ySel.innerHTML = sorted.map(y => `<option value="${y}">${y}</option>`).join('');
+      }
+    }
+
+    function onReportPeriodChange() {
+      const pType = document.getElementById('reportPeriodType')?.value || 'day';
+      document.getElementById('reportDateInput').style.display = pType === 'day' ? 'inline-block' : 'none';
+      document.getElementById('reportMonthInput').style.display = pType === 'month' ? 'inline-block' : 'none';
+      document.getElementById('reportYearInput').style.display = pType === 'year' ? 'inline-block' : 'none';
+      renderReportsView();
+    }
+
+    function renderReportsView() {
+      initReportInputs_();
+      const pType = document.getElementById('reportPeriodType')?.value || 'day';
+      const dVal = document.getElementById('reportDateInput')?.value || getLocalTodayStr_();
+      const mVal = document.getElementById('reportMonthInput')?.value || getLocalTodayStr_().slice(0, 7);
+      const yVal = document.getElementById('reportYearInput')?.value || String(new Date().getFullYear());
+
+      const matchPeriod = (iso) => {
+        const ds = getOrderDayStr_(iso);
+        if (!ds) return false;
+        if (pType === 'day') return ds === dVal;
+        if (pType === 'month') return ds.startsWith(mVal);
+        return ds.startsWith(yVal + '-');
+      };
+
+      const orders = state.orders.filter(o => matchPeriod(o.created_at));
+      const expenses = state.expenses.filter(e => matchPeriod(e.created_at));
+
+      const revKhr = orders.reduce((s, o) => s + getOrderKhr_(o), 0);
+      const itemCostKhr = orders.reduce((s, o) => s + calcOrderCostKhr_(o), 0);
+      const expKhr = expenses.reduce((s, e) => s + Math.round(parseNumClean_(e.amount_khr)), 0);
+      const totalCostKhr = itemCostKhr + expKhr;
+      const netKhr = revKhr - totalCostKhr;
+
+      const labelText = pType === 'day' ? `ថ្ងៃទី ${dVal}` : (pType === 'month' ? `ខែ ${mVal}` : `ឆ្នាំ ${yVal}`);
+
+      document.getElementById('reportKpiGrid').innerHTML = [
+        ['ចំណូលលក់បាន (' + labelText + ')', fmtMoney(revKhr), `${orders.length} វិក្កយបត្រ`],
+        ['ថ្លៃដើម & ចំណាយ', fmtMoney(totalCostKhr), `ដើមទំនិញ ${fmtMoney(itemCostKhr)} + ចំណាយ ${fmtMoney(expKhr)}`],
+        ['ចំណេញសុទ្ធ', fmtMoney(netKhr), labelText]
+      ].map(([l, v, s]) => `<div class="kpi"><div class="label">${l}</div><div class="val">${v}</div><div class="sub">${s}</div></div>`).join('');
+
+      document.getElementById('reportTbody').innerHTML = orders.length ? orders.map(o => {
+        const oRev = getOrderKhr_(o);
+        const oCost = calcOrderCostKhr_(o);
+        return `
+          <tr>
+            <td><strong>${o.order_code || '-'}</strong><br/><span style="font-size:11px;color:var(--muted);">${o.created_at ? new Date(o.created_at).toLocaleString('km-KH') : '-'}</span></td>
+            <td>${getOrderItemsText_(o)}</td>
+            <td><strong>${fmtMoney(oRev)}</strong></td>
+            <td>${fmtMoney(oCost)}</td>
+            <td><strong>${fmtMoney(oRev - oCost)}</strong></td>
+          </tr>
+        `;
+      }).join('') : `<tr><td colspan="5" style="color:var(--muted);">មិនទាន់មានទិន្នន័យសម្រាប់ ${labelText} ទេ</td></tr>`;
     }
 
     function renderDashboard() {
@@ -1606,6 +1763,7 @@
       renderOrdersTable();
       renderSalesPage();
       renderMenuManager();
+      renderReportsView();
       renderDashboard();
       renderInventoryAndRecipes();
     }
