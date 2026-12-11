@@ -3,8 +3,7 @@ const SAVED_URL_KEY = 'sak_coffee_saved_api_url';
 const SAVED_RATE_KEY = 'sak_coffee_saved_rate';
 const DEFAULT_RATE = 4000;
 
-// Backend API URL (/exec) ភ្ជាប់ជាប់ស្រាប់សម្រាប់ sak_coffee_database-v2
-const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbwa1xRYNdi5sFEYoLQgQiH23W6JdLHwcEjES4-0vZjMRVVcNTeJg5NmLBcEYF5WsFE/exec';
+const DEFAULT_API_URL = '[https://script.google.com/macros/s/AKfycbwa1xRYNdi5sFEYoLQgQiH23W6JdLHwcEjES4-0vZjMRVVcNTeJg5NmLBcEYF5WsFE/exec](https://script.google.com/macros/s/AKfycbwa1xRYNdi5sFEYoLQgQiH23W6JdLHwcEjES4-0vZjMRVVcNTeJg5NmLBcEYF5WsFE/exec)';
 
 const I18N = {
   km: {
@@ -37,20 +36,19 @@ const I18N = {
   }
 };
 
-// រូបភាពតាមប្រភេទ និងឈ្មោះភេសជ្ជៈ/មុខទំនិញ
 const MENU_IMAGES = {
-  hotCoffee: 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=320&q=80',
-  hotChocolate: 'https://images.unsplash.com/photo-1542990253-0d0f5be5f0ed?auto=format&fit=crop&w=320&q=80',
-  hotMatcha: 'https://images.unsplash.com/photo-1515823064-d6e0c04616a7?auto=format&fit=crop&w=320&q=80',
-  icedCoffee: 'https://images.unsplash.com/photo-1517701604599-bb29b565090c?auto=format&fit=crop&w=320&q=80',
-  icedLatte: 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=320&q=80',
-  icedMatcha: 'https://images.unsplash.com/photo-1536256263959-770b48d82b0a?auto=format&fit=crop&w=320&q=80',
-  lemonTea: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=320&q=80',
-  frappe: 'https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=320&q=80',
-  soda: 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=320&q=80',
-  bubbleTea: 'https://images.unsplash.com/photo-1558857563-b371033873b8?auto=format&fit=crop&w=320&q=80',
-  canned: 'https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=320&q=80',
-  snack: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=320&q=80'
+  hotCoffee: '[https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=320&q=80](https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=320&q=80)',
+  hotChocolate: '[https://images.unsplash.com/photo-1542990253-0d0f5be5f0ed?auto=format&fit=crop&w=320&q=80](https://images.unsplash.com/photo-1542990253-0d0f5be5f0ed?auto=format&fit=crop&w=320&q=80)',
+  hotMatcha: '[https://images.unsplash.com/photo-1515823064-d6e0c04616a7?auto=format&fit=crop&w=320&q=80](https://images.unsplash.com/photo-1515823064-d6e0c04616a7?auto=format&fit=crop&w=320&q=80)',
+  icedCoffee: '[https://images.unsplash.com/photo-1517701604599-bb29b565090c?auto=format&fit=crop&w=320&q=80](https://images.unsplash.com/photo-1517701604599-bb29b565090c?auto=format&fit=crop&w=320&q=80)',
+  icedLatte: '[https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=320&q=80](https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=320&q=80)',
+  icedMatcha: '[https://images.unsplash.com/photo-1536256263959-770b48d82b0a?auto=format&fit=crop&w=320&q=80](https://images.unsplash.com/photo-1536256263959-770b48d82b0a?auto=format&fit=crop&w=320&q=80)',
+  lemonTea: '[https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=320&q=80](https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=320&q=80)',
+  frappe: '[https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=320&q=80](https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=320&q=80)',
+  soda: '[https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=320&q=80](https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=320&q=80)',
+  bubbleTea: '[https://images.unsplash.com/photo-1558857563-b371033873b8?auto=format&fit=crop&w=320&q=80](https://images.unsplash.com/photo-1558857563-b371033873b8?auto=format&fit=crop&w=320&q=80)',
+  canned: '[https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=320&q=80](https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=320&q=80)',
+  snack: '[https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=320&q=80](https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=320&q=80)'
 };
 
 function getProductImage_(p) {
@@ -82,7 +80,6 @@ const CATALOG_42 = [
   { id: 4, category_id: 1, name: 'អាម៉េរិចខាណូ (Americano)', price_khr: 4000, cost_khr: 1400, price_usd: 1.00, cost_usd: 0.35, has_sweet_ice: true, manual_input: '', is_available: true },
   { id: 5, category_id: 1, name: 'តែបៃតងឡាតេ (Green Tea Latte)', price_khr: 4000, cost_khr: 1600, price_usd: 1.00, cost_usd: 0.40, has_sweet_ice: true, manual_input: '', is_available: true },
   { id: 6, category_id: 1, name: 'កាពូឈីណូ (Cappuccino)', price_khr: 4000, cost_khr: 1600, price_usd: 1.00, cost_usd: 0.40, has_sweet_ice: true, manual_input: '', is_available: true },
-
   { id: 7, category_id: 2, name: 'កាហ្វេទឹកដោះគោទឹកកក (Iced Condensed Milk)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
   { id: 8, category_id: 2, name: 'កាហ្វេឡាតេ (Iced Cafe Latte)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
   { id: 9, category_id: 2, name: 'ប្រោនស៊ូហ្គ័រ (Brown Sugar)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
@@ -93,25 +90,21 @@ const CATALOG_42 = [
   { id: 14, category_id: 2, name: 'កាហ្វេម៉ូកា (Iced Mocha)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
   { id: 15, category_id: 2, name: 'ឡាតេស្ករការ៉ាមែលទឹកកក (Iced Caramel Latte)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
   { id: 16, category_id: 2, name: 'តែក្រូចឆ្មា (Ice lemon tea)', price_khr: 4000, cost_khr: 1400, price_usd: 1.00, cost_usd: 0.35, has_sweet_ice: true, manual_input: '', is_available: true },
-
   { id: 17, category_id: 3, name: 'ការ៉ាមែលហ្វ្រាប៉េ (Caramel Frappe)', price_khr: 6000, cost_khr: 2200, price_usd: 1.50, cost_usd: 0.55, has_sweet_ice: true, manual_input: '', is_available: true },
   { id: 18, category_id: 3, name: 'តែបៃតងហ្វ្រាប៉េ (Grean Tea Frappe)', price_khr: 6000, cost_khr: 2200, price_usd: 1.50, cost_usd: 0.55, has_sweet_ice: true, manual_input: '', is_available: true },
   { id: 19, category_id: 3, name: 'ស្ត្របឺរីហ្វ្រាប៉េ (Strawberry Frappe)', price_khr: 6000, cost_khr: 2200, price_usd: 1.50, cost_usd: 0.55, has_sweet_ice: true, manual_input: '', is_available: true },
   { id: 20, category_id: 3, name: 'សូកូឡាក្រឡុក (Chocolate Frappe)', price_khr: 6000, cost_khr: 2200, price_usd: 1.50, cost_usd: 0.55, has_sweet_ice: true, manual_input: '', is_available: true },
   { id: 21, category_id: 3, name: 'ម៉ូកាហ្វ្រាប៉េ (Mocha Frappe)', price_khr: 6000, cost_khr: 2200, price_usd: 1.50, cost_usd: 0.55, has_sweet_ice: true, manual_input: '', is_available: true },
   { id: 22, category_id: 3, name: 'កាហ្វេហ្វ្រាប៉េ (Coffee Frappe)', price_khr: 6000, cost_khr: 2200, price_usd: 1.50, cost_usd: 0.55, has_sweet_ice: true, manual_input: '', is_available: true },
-
   { id: 23, category_id: 4, name: 'ផាសិន សូដា (Passion Soda)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
   { id: 24, category_id: 4, name: 'ស្ត្របឺរី សូដា (Strawberry Soda)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
   { id: 25, category_id: 4, name: 'ប៊្លូគុយរ៉ាកាវ សូដា (Blue Curacao Soda)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
   { id: 26, category_id: 4, name: 'ប៊្លូបឺរី សូដា (Blueberry Soda)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
   { id: 27, category_id: 4, name: 'គីវី សូដា (Kiwi Soda)', price_khr: 5000, cost_khr: 1800, price_usd: 1.25, cost_usd: 0.45, has_sweet_ice: true, manual_input: '', is_available: true },
-
   { id: 28, category_id: 5, name: 'តែបៃតងគុជ (Bubble Grean Tea)', price_khr: 6000, cost_khr: 2200, price_usd: 1.50, cost_usd: 0.55, has_sweet_ice: true, manual_input: '', is_available: true },
   { id: 29, category_id: 5, name: 'តែក្រហមគុជ (Bubble Red Milk Tea)', price_khr: 6000, cost_khr: 2200, price_usd: 1.50, cost_usd: 0.55, has_sweet_ice: true, manual_input: '', is_available: true },
   { id: 30, category_id: 5, name: 'តែគុជ (Bubble Milk Tea)', price_khr: 6000, cost_khr: 2200, price_usd: 1.50, cost_usd: 0.55, has_sweet_ice: true, manual_input: '', is_available: true },
   { id: 31, category_id: 5, name: 'សូកូឡាគុជ (Chocolate Buble Tea)', price_khr: 6000, cost_khr: 2200, price_usd: 1.50, cost_usd: 0.55, has_sweet_ice: true, manual_input: '', is_available: true },
-
   { id: 32, category_id: 6, name: 'ស្ត្រីង ពណ៌លឿង (Sting Gold)', price_khr: 3000, cost_khr: 2000, price_usd: 0.75, cost_usd: 0.50, has_sweet_ice: false, manual_input: 'price', is_available: true },
   { id: 33, category_id: 6, name: 'ស្ត្រីង ពណ៌ក្រហម (Sting Strawberry)', price_khr: 3000, cost_khr: 2000, price_usd: 0.75, cost_usd: 0.50, has_sweet_ice: false, manual_input: 'price', is_available: true },
   { id: 34, category_id: 6, name: 'ស្ព្រៃត៍ (Sprite)', price_khr: 3000, cost_khr: 2000, price_usd: 0.75, cost_usd: 0.50, has_sweet_ice: false, manual_input: 'price', is_available: true },
@@ -122,7 +115,6 @@ const CATALOG_42 = [
   { id: 39, category_id: 6, name: 'បាឃូស (Bacchus)', price_khr: 3000, cost_khr: 2000, price_usd: 0.75, cost_usd: 0.50, has_sweet_ice: false, manual_input: 'price', is_available: true },
   { id: 40, category_id: 6, name: 'ឆែមពាន (Champion)', price_khr: 3000, cost_khr: 2000, price_usd: 0.75, cost_usd: 0.50, has_sweet_ice: false, manual_input: 'price', is_available: true },
   { id: 41, category_id: 6, name: 'វីហ្គ័រ ផៅវ័រ អាយស៍ (Vigor Power Ice)', price_khr: 3000, cost_khr: 2000, price_usd: 0.75, cost_usd: 0.50, has_sweet_ice: false, manual_input: 'price', is_available: true },
-
   { id: 42, category_id: 7, name: 'អាហារសម្រន់ (បញ្ចូលឈ្មោះ និងតំលៃដោយដៃ)', price_khr: 4000, cost_khr: 2000, price_usd: 1.00, cost_usd: 0.50, has_sweet_ice: false, manual_input: 'name_and_price', is_available: true }
 ];
 
