@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>ស័ក្តិ កាហ្វេ (Sak Coffee) - Smart POS</title>
+  <title>ស័ក្តិ កាហ្វេ (Sak Coffee) - ប្រព័ន្ធលក់ POS</title>
   <meta name="theme-color" content="#3b2618" />
   <style>
     :root {
@@ -179,7 +179,7 @@
     .ai-out {
       white-space: pre-wrap; background: var(--surface-2);
       border: 1px solid var(--border); border-radius: 10px;
-      padding: 12px; font-size: 14px; line-height: 1.5; min-height: 120px; margin-top: 10px;
+      padding: 12px; font-size: 14px; line-height: 1.6; min-height: 140px; margin-top: 10px;
     }
 
     .modal-backdrop {
@@ -216,29 +216,28 @@
 <body>
   <header>
     <div>
-      <div class="brand-title" id="uiShopTitle">ស័ក្តិ កាហ្វេ (Sak Coffee)</div>
+      <div class="brand-title">ស័ក្តិ កាហ្វេ (Sak Coffee)</div>
       <div class="status-pill">
         <span class="dot" id="netDot"></span>
-        <span id="netStatusText">Online</span>
-        <span id="queueBadge">• Queue: 0</span>
+        <span id="netStatusText">តភ្ជាប់អ៊ីនធឺណិត</span>
+        <span id="queueBadge">• រង់ចាំបញ្ជូន: 0</span>
       </div>
     </div>
 
     <div class="nav-group">
-      <button id="tab-pos" class="active-tab" onclick="switchTab('pos', this)">POS</button>
-      <button id="tab-sales" onclick="switchTab('sales', this)">ប្រវត្តិលក់</button>
-      <button id="tab-menu" onclick="switchTab('menu', this)">Menu</button>
-      <button id="tab-dashboard" onclick="switchTab('dashboard', this)">Owner & Finance</button>
-      <button id="tab-inventory" onclick="switchTab('inventory', this)">Inventory & Recipes</button>
-      <button id="tab-ai" onclick="switchTab('ai', this)">AI Agent</button>
-      <button id="tab-settings" onclick="switchTab('settings', this)">Settings</button>
+      <button type="button" id="tab-pos" class="active-tab" onclick="switchTab('pos', this)">ផ្ទាំងលក់</button>
+      <button type="button" id="tab-sales" onclick="switchTab('sales', this)">ប្រវត្តិលក់</button>
+      <button type="button" id="tab-menu" onclick="switchTab('menu', this)">គ្រប់គ្រងម៉ឺនុយ</button>
+      <button type="button" id="tab-dashboard" onclick="switchTab('dashboard', this)">ហិរញ្ញវត្ថុម្ចាស់</button>
+      <button type="button" id="tab-inventory" onclick="switchTab('inventory', this)">ស្តុក & រូបមន្ត</button>
+      <button type="button" id="tab-ai" onclick="switchTab('ai', this)">ជំនួយការ AI</button>
+      <button type="button" id="tab-settings" onclick="switchTab('settings', this)">កំណត់ប្រព័ន្ធ</button>
     </div>
 
     <div class="top-actions">
-      <button class="btn-ghost" onclick="toggleLang()" id="btnLang">ខ្មែរ / EN</button>
-      <button class="btn-ghost" onclick="toggleTheme()">🌓</button>
-      <button class="btn-ghost" onclick="syncOfflineQueue(true)">Sync</button>
-      <button class="btn-gold" onclick="openAuthModal()" id="btnAuth">ម្ចាស់ (OWNER)</button>
+      <button type="button" class="btn-ghost" onclick="toggleTheme()">🌓 ពន្លឺ/ងងឹត</button>
+      <button type="button" class="btn-ghost" onclick="syncOfflineQueue(true)">ធ្វើសមកាលកម្ម</button>
+      <button type="button" class="btn-gold" onclick="openAuthModal()" id="btnAuth">ម្ចាស់ (OWNER)</button>
     </div>
   </header>
 
@@ -249,23 +248,29 @@
           <div class="card">
             <div class="cat-bar" id="catBar"></div>
             <div class="search-row">
-              <input id="searchInput" class="grow" placeholder="ស្វែងរកមុខទំនិញ... / Search..." oninput="renderProducts()" />
-              <button class="chip on" id="ot-Takeaway" onclick="setOrderType('Takeaway')">ខ្ចប់ / យកទៅផ្ទះ</button>
-              <button class="chip" id="ot-Dine-in" onclick="setOrderType('Dine-in')">ពិសាក្នុងហាង</button>
+              <input id="searchInput" class="grow" placeholder="ស្វែងរកឈ្មោះមុខទំនិញ..." oninput="renderProducts()" />
+              <button type="button" class="chip on" id="ot-Takeaway" onclick="setOrderType('Takeaway')">ខ្ចប់ / យកទៅផ្ទះ</button>
+              <button type="button" class="chip" id="ot-Dine-in" onclick="setOrderType('Dine-in')">ពិសាក្នុងហាង</button>
             </div>
             <div class="product-grid" id="productGrid"></div>
           </div>
 
           <div class="card">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-              <strong>ប្រវត្តិលក់ថ្ងៃនេះ (៛)</strong>
-              <button type="button" class="chip" onclick="exportOrdersCsv()">Export CSV</button>
+              <strong>តារាងប្រវត្តិលក់ថ្ងៃនេះ (៛)</strong>
+              <button type="button" class="chip" onclick="exportOrdersCsv()">ទាញចេញ CSV</button>
             </div>
             <div style="overflow:auto;">
               <table>
                 <thead>
                   <tr>
-                    <th>Code</th><th>Time</th><th>Items</th><th>Total (៛)</th><th>Payment</th><th>Status</th><th>Sync</th>
+                    <th>លេខកូដ</th>
+                    <th>ម៉ោង</th>
+                    <th>មុខទំនិញ</th>
+                    <th>សរុប (៛)</th>
+                    <th>ការទូទាត់</th>
+                    <th>ស្ថានភាព</th>
+                    <th>សកម្មភាព</th>
                   </tr>
                 </thead>
                 <tbody id="ordersTbody"></tbody>
@@ -275,7 +280,7 @@
         </div>
 
         <div class="card">
-          <strong id="uiCartTitle">កន្ត្រកទំនិញ (៛)</strong>
+          <strong>កន្ត្រកទំនិញ (៛)</strong>
           <div id="cartList" style="margin-top:8px;"></div>
 
           <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
@@ -299,18 +304,18 @@
           </div>
 
           <div class="quick-cash">
-            <button type="button" class="chip" onclick="setQuickKhr(5000)">5,000៛</button>
-            <button type="button" class="chip" onclick="setQuickKhr(10000)">10,000៛</button>
-            <button type="button" class="chip" onclick="setQuickKhr(20000)">20,000៛</button>
-            <button type="button" class="chip" onclick="setQuickKhr(50000)">50,000៛</button>
+            <button type="button" class="chip" onclick="setQuickKhr(5000)">5,000 ៛</button>
+            <button type="button" class="chip" onclick="setQuickKhr(10000)">10,000 ៛</button>
+            <button type="button" class="chip" onclick="setQuickKhr(20000)">20,000 ៛</button>
+            <button type="button" class="chip" onclick="setQuickKhr(50000)">50,000 ៛</button>
           </div>
 
           <div class="t-row" style="margin-top:8px;"><span>ប្រាក់អាប់៖</span><strong id="uiChange">0 ៛</strong></div>
 
           <div class="checkout-actions">
             <button type="button" class="primary" onclick="checkoutOrder(false)">គិតលុយ & រក្សាទុក</button>
-            <button type="button" class="secondary" onclick="checkoutOrder(true)">Print</button>
-            <button type="button" class="secondary" onclick="clearCart()">Clear</button>
+            <button type="button" class="secondary" onclick="checkoutOrder(true)">ព្រីនវិក្កយបត្រ</button>
+            <button type="button" class="secondary" onclick="clearCart()">សម្អាត</button>
           </div>
         </div>
       </div>
@@ -321,28 +326,28 @@
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
           <div>
-            <strong style="font-size:16px;" id="salesHeadingTitle">ប្រវត្តិលក់ទាំងអស់ (Sales History • ៛)</strong>
+            <strong style="font-size:16px;" id="salesHeadingTitle">ប្រវត្តិលក់ទាំងអស់ (៛)</strong>
             <div id="salesSummaryBar" style="font-size:12px;color:var(--muted);margin-top:3px;">វិក្កយបត្រ៖ 0 | ចំណូលសរុប៖ 0 ៛</div>
           </div>
           <div class="row-flex">
             <input type="date" id="salesDateFilter" onchange="salesShowAll=false;renderSalesPage();" />
             <input id="salesSearchInput" placeholder="ស្វែងរកលេខវិក្កយបត្រ ឬមុខទំនិញ" oninput="renderSalesPage()" />
-            <button type="button" class="chip" onclick="salesShowAll=true;document.getElementById('salesDateFilter').value='';renderSalesPage();">All</button>
-            <button type="button" class="chip" onclick="exportOrdersCsv()">Export CSV</button>
+            <button type="button" class="chip" onclick="salesShowAll=true;document.getElementById('salesDateFilter').value='';renderSalesPage();">បង្ហាញទាំងអស់</button>
+            <button type="button" class="chip" onclick="exportOrdersCsv()">ទាញចេញ CSV</button>
           </div>
         </div>
         <div style="overflow:auto;">
           <table>
             <thead>
               <tr>
-                <th>Code</th>
+                <th>លេខកូដ</th>
                 <th>កាលបរិច្ឆេទ / ម៉ោង</th>
                 <th>ប្រភេទ</th>
                 <th>មុខទំនិញ</th>
                 <th>សរុប (៛)</th>
                 <th>ការទូទាត់</th>
                 <th>ស្ថានភាព</th>
-                <th>Sync</th>
+                <th>បញ្ជូន</th>
                 <th>សកម្មភាព</th>
               </tr>
             </thead>
@@ -364,13 +369,14 @@
               <input id="menuPrice" type="number" step="100" placeholder="តម្លៃលក់ (រៀល ៛)" required style="flex:1;" />
               <input id="menuCost" type="number" step="100" placeholder="ថ្លៃដើម (រៀល ៛)" required style="flex:1;" />
             </div>
+            <input id="menuImageUrl" placeholder="តំណភ្ជាប់រូបភាពទំនិញ (URL រូបភាព)" />
             <select id="menuManual">
-              <option value="">តម្លៃថេរតាមម៉ឺនុយ (Fixed Price)</option>
-              <option value="price">បញ្ចូលតម្លៃដោយដៃ (Manual Price)</option>
-              <option value="name_and_price">បញ្ចូលឈ្មោះ និងតម្លៃដោយដៃ (Custom Name & Price)</option>
+              <option value="">តម្លៃថេរតាមម៉ឺនុយ</option>
+              <option value="price">បញ្ចូលតម្លៃដោយដៃ</option>
+              <option value="name_and_price">បញ្ចូលឈ្មោះ និងតម្លៃដោយដៃ</option>
             </select>
             <label class="row-flex"><input type="checkbox" id="menuSweetIce" checked /> មានជម្រើស ទំហំ / ផ្អែម / ទឹកកក</label>
-            <label class="row-flex"><input type="checkbox" id="menuAvail" checked /> កំពុងលក់ (Available)</label>
+            <label class="row-flex"><input type="checkbox" id="menuAvail" checked /> កំពុងលក់</label>
             <div class="row-flex">
               <button type="submit" class="primary">រក្សាទុកមុខទំនិញ</button>
               <button type="button" class="secondary" onclick="resetMenuForm()">សម្អាត</button>
@@ -380,10 +386,10 @@
 
         <div class="card">
           <strong>បញ្ជីមុខទំនិញទាំងអស់</strong>
-          <div style="overflow:auto;max-height:520px;margin-top:8px;">
+          <div style="overflow:auto;max-height:540px;margin-top:8px;">
             <table>
               <thead>
-                <tr><th>ID</th><th>ឈ្មោះ</th><th>ប្រភេទ</th><th>តម្លៃ (៛)</th><th>ដើម (៛)</th><th>ស្ថានភាព</th><th>សកម្មភាព</th></tr>
+                <tr><th>ល.រ</th><th>រូប</th><th>ឈ្មោះ</th><th>ប្រភេទ</th><th>តម្លៃ (៛)</th><th>ដើម (៛)</th><th>ស្ថានភាព</th><th>សកម្មភាព</th></tr>
               </thead>
               <tbody id="menuTbody"></tbody>
             </table>
@@ -412,7 +418,7 @@
     <section id="view-inventory" class="view">
       <div class="grid-2">
         <div class="card">
-          <strong>បន្ថែម / កែប្រែវត្ថុធាតុដើម (Ingredient Inventory)</strong>
+          <strong>បន្ថែម / កែប្រែវត្ថុធាតុដើម</strong>
           <form id="ingForm" onsubmit="submitIngredientForm(event)" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
             <input type="hidden" id="ingEditId" />
             <input id="ingName" placeholder="ឈ្មោះវត្ថុធាតុដើម (ឧ. គ្រាប់កាហ្វេ, ទឹកដោះគោខាប់)" required />
@@ -426,7 +432,7 @@
               </select>
             </div>
             <div class="row-flex">
-              <input id="ingMin" type="number" step="any" placeholder="កម្រិតអប្បបរមា (Min)" required style="flex:1;" />
+              <input id="ingMin" type="number" step="any" placeholder="កម្រិតអប្បបរមា" required style="flex:1;" />
               <input id="ingCost" type="number" step="any" placeholder="ថ្លៃដើម/១ឯកតា (៛)" required style="flex:1;" />
             </div>
             <div class="row-flex">
@@ -439,14 +445,14 @@
           <strong>បញ្ជីស្តុកវត្ថុធាតុដើម & កែសម្រួល (+/-)</strong>
           <div style="overflow:auto;margin-top:8px;">
             <table>
-              <thead><tr><th>Ingredient</th><th>Stock</th><th>Unit</th><th>Min</th><th>Unit Cost (៛)</th><th>Adjust / កែ</th></tr></thead>
+              <thead><tr><th>ឈ្មោះ</th><th>ស្តុក</th><th>ឯកតា</th><th>អប្បបរមា</th><th>ថ្លៃដើម (៛)</th><th>សកម្មភាព</th></tr></thead>
               <tbody id="invTbody"></tbody>
             </table>
           </div>
         </div>
 
         <div class="card">
-          <strong>បង្កើត / កែប្រែរូបមន្តផ្សំ (Recipe BOM)</strong>
+          <strong>បង្កើត / កែប្រែរូបមន្តផ្សំ</strong>
           <form id="recipeForm" onsubmit="submitRecipeForm(event)" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
             <input type="hidden" id="rcpEditId" />
             <select id="rcpProdSelect" required></select>
@@ -465,7 +471,7 @@
           </form>
 
           <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
-          <strong>តារាងរូបមន្តផ្សំ (Recipe BOM)</strong>
+          <strong>តារាងរូបមន្តផ្សំ</strong>
           <div style="overflow:auto;margin-top:8px;">
             <table>
               <thead><tr><th>មុខទំនិញ</th><th>ទំហំ</th><th>វត្ថុធាតុដើម</th><th>បរិមាណ</th><th>សកម្មភាព</th></tr></thead>
@@ -480,28 +486,29 @@
       <div class="card">
         <strong>🤖 ជំនួយការ AI — ស័ក្តិ កាហ្វេ (៛)</strong>
         <div class="row-flex" style="margin-top:10px;">
-          <button type="button" class="chip" onclick="askAiPreset('សង្ខេបការលក់ ចំណាយ និងចំណូលសុទ្ធថ្ងៃនេះ ជាលុយរៀល')">សង្ខេបថ្ងៃនេះ</button>
-          <button type="button" class="chip" onclick="askAiPreset('តើមុខទំនិញណាខ្លះលក់ដាច់ជាងគេ?')">🏆 មុខលក់ដាច់</button>
-          <button type="button" class="chip" onclick="askAiPreset('ផ្ទៀងផ្ទាត់ស្តុកវត្ថុធាតុដើមទាំងអស់')">ផ្ទៀងផ្ទាត់ស្តុក</button>
+          <button type="button" class="chip" onclick="askAiPreset('លក់ថ្ងៃនេះ')">លក់ថ្ងៃនេះ</button>
+          <button type="button" class="chip" onclick="askAiPreset('ថ្ងៃម្សិលមិញ')">ថ្ងៃម្សិលមិញ</button>
+          <button type="button" class="chip" onclick="askAiPreset('លក់ដាច់អ្វីខ្លះ')">លក់ដាច់អ្វីខ្លះ</button>
+          <button type="button" class="chip" onclick="askAiPreset('បានចំណេញអ្វីខ្លះ')">បានចំណេញអ្វីខ្លះ</button>
         </div>
         <form onsubmit="submitAiPrompt(event)" class="row-flex" style="margin-top:10px;">
-          <input id="aiPromptInput" class="grow" placeholder="សួរជំនួយការ AI អំពីការលក់ ចំណាយ ស្តុក..." />
+          <input id="aiPromptInput" class="grow" placeholder="សួរថា៖ លក់ថ្ងៃនេះ, ថ្ងៃម្សិលមិញ, លក់ដាច់អ្វីខ្លះ, បានចំណេញអ្វីខ្លះ..." />
           <button type="submit" class="primary" style="flex:0 0 auto;">សួរជំនួយការ AI</button>
         </form>
-        <div class="ai-out" id="aiReplyBox">សួស្តី! ចុចសំណួរគំរូ ឬវាយសំណួររបស់អ្នក ដើម្បីឱ្យជំនួយការ AI ជួយវិភាគទិន្នន័យ ស័ក្តិ កាហ្វេ (ជាលុយរៀល ៛)។</div>
+        <div class="ai-out" id="aiReplyBox">សួស្តី! ចុចប៊ូតុង «លក់ថ្ងៃនេះ» «ថ្ងៃម្សិលមិញ» «លក់ដាច់អ្វីខ្លះ» ឬ «បានចំណេញអ្វីខ្លះ» ដើម្បីមើលរបាយការណ៍ភ្លាមៗ។</div>
       </div>
     </section>
 
     <section id="view-settings" class="view">
       <div class="card">
-        <strong>Backend & System Settings</strong>
+        <strong>កំណត់ប្រព័ន្ធ និងការតភ្ជាប់</strong>
         <div style="margin-top:10px;display:flex;flex-direction:column;gap:8px;max-width:640px;">
-          <label>Google Apps Script Web App URL (/exec)</label>
+          <label>តំណភ្ជាប់ Google Apps Script Web App (/exec)</label>
           <input id="cfgApiUrl" placeholder="https://script.google.com/macros/s/.../exec" />
-          <label>អត្រាប្តូរប្រាក់ (1 USD = ? KHR)</label>
+          <label>អត្រាប្តូរប្រាក់ (1 ដុល្លារ = ? រៀល)</label>
           <input id="cfgRate" type="number" step="1" value="4000" />
           <div class="row-flex" style="margin-top:6px;">
-            <button type="button" class="primary" style="max-width:180px;" onclick="saveConfig()">Save Config</button>
+            <button type="button" class="primary" style="max-width:180px;" onclick="saveConfig()">រក្សាទុកការកំណត់</button>
             <button type="button" class="secondary" onclick="resetCatalogTo42()">ស្ដារម៉ឺនុយ ៤២ មុខដើម</button>
           </div>
         </div>
@@ -511,28 +518,28 @@
 
   <div class="modal-backdrop" id="authModal">
     <div class="modal-card">
-      <h3>Sign In / Switch Role</h3>
-      <div class="field"><label>User Name</label><input id="authEmail" placeholder="បញ្ចូល User Name" /></div>
-      <div class="field"><label>PIN / Password</label><input id="authPin" type="password" placeholder="••••" /></div>
+      <h3>ចូលប្រើប្រាស់ / ប្តូរតួនាទី</h3>
+      <div class="field"><label>ឈ្មោះអ្នកប្រើប្រាស់ (User Name)</label><input id="authEmail" placeholder="បញ្ចូលឈ្មោះអ្នកប្រើប្រាស់" /></div>
+      <div class="field"><label>លេខសម្ងាត់ (PIN)</label><input id="authPin" type="password" placeholder="••••" /></div>
       <div class="field">
-        <label>Role</label>
+        <label>តួនាទី</label>
         <select id="authOfflineRole">
           <option value="CASHIER">អ្នកលក់ (CASHIER)</option>
           <option value="OWNER">ម្ចាស់ (OWNER)</option>
         </select>
       </div>
       <div class="row-flex" style="margin-top:12px;">
-        <button type="button" class="primary" onclick="loginServer()">Server Login</button>
-        <button type="button" class="secondary" onclick="loginOfflineFallback()">Offline Session</button>
+        <button type="button" class="primary" onclick="loginServer()">ចូលតាម Server</button>
+        <button type="button" class="secondary" onclick="loginOfflineFallback()">ចូលប្រើក្រៅបណ្តាញ</button>
       </div>
-      <button type="button" class="secondary" style="width:100%;margin-top:8px;" onclick="closeAuthModal()">Close</button>
+      <button type="button" class="secondary" style="width:100%;margin-top:8px;" onclick="closeAuthModal()">បិទ</button>
     </div>
   </div>
 
   <div id="printArea"></div>
 
   <script>
-    const STORAGE_KEY = 'sak_coffee_pos_state_0612_v2';
+    const STORAGE_KEY = 'sak_coffee_pos_state_km_v2';
     const SAVED_URL_KEY = 'sak_coffee_saved_api_url';
     const SAVED_RATE_KEY = 'sak_coffee_saved_rate';
     const DEFAULT_RATE = 4000;
@@ -549,48 +556,48 @@
     ];
 
     const CATALOG_42 = [
-      { id: 1, category_id: 1, name: 'សូកូឡា (Chocolate)', price_khr: 4000, cost_khr: 1600, has_sweet_ice: true, manual_input: '', is_available: true },
-      { id: 2, category_id: 1, name: 'កាហ្វេឡាតេ (Cafe Latte)', price_khr: 4000, cost_khr: 1600, has_sweet_ice: true, manual_input: '', is_available: true },
-      { id: 3, category_id: 1, name: 'កាហ្វេម៉ូកា (Mocha)', price_khr: 4000, cost_khr: 1600, has_sweet_ice: true, manual_input: '', is_available: true },
-      { id: 4, category_id: 1, name: 'អាម៉េរិចខាណូ (Americano)', price_khr: 4000, cost_khr: 1400, has_sweet_ice: true, manual_input: '', is_available: true },
-      { id: 5, category_id: 1, name: 'តែបៃតងឡាតេ (Green Tea Latte)', price_khr: 4000, cost_khr: 1600, has_sweet_ice: true, manual_input: '', is_available: true },
-      { id: 6, category_id: 1, name: 'កាពូឈីណូ (Cappuccino)', price_khr: 4000, cost_khr: 1600, has_sweet_ice: true, manual_input: '', is_available: true },
-      { id: 7, category_id: 2, name: 'កាហ្វេទឹកដោះគោទឹកកក (Iced Condensed Milk)', price_khr: 5000, cost_khr: 1800, has_sweet_ice: true, manual_input: '', is_available: true },
-      { id: 8, category_id: 2, name: 'កាហ្វេឡាតេ (Iced Cafe Latte)', price_khr: 5000, cost_khr: 1800, has_sweet_ice: true, manual_input: '', is_available: true },
-      { id: 9, category_id: 2, name: 'ប្រោនស៊ូហ្គ័រ (Brown Sugar)', price_khr: 5000, cost_khr: 1800, has_sweet_ice: true, manual_input: '', is_available: true },
-      { id: 10, category_id: 2, name: 'តែបៃតងទឹកដោះគោទឹកកក (Green Tea Latte)', price_khr: 5000, cost_khr: 1800, has_sweet_ice: true, manual_input: '', is_available: true },
-      { id: 11, category_id: 2, name: 'អាម៉េរិចខាណូ (Americano)', price_khr: 4000, cost_khr: 1400, has_sweet_ice: true, manual_input: '', is_available: true },
-      { id: 12, category_id: 2, name: 'សូកូឡា (Iced Chocolate)', price_khr: 5000, cost_khr: 1800, has_sweet_ice: true, manual_input: '', is_available: true },
-      { id: 13, category_id: 2, name: 'កាពូឈីណូ (Iced Cappuccino)', price_khr: 5000, cost_khr: 1800, has_sweet_ice: true, manual_input: '', is_available: true },
-      { id: 14, category_id: 2, name: 'កាហ្វេម៉ូកា (Iced Mocha)', price_khr: 5000, cost_khr: 1800, has_sweet_ice: true, manual_input: '', is_available: true },
-      { id: 15, category_id: 2, name: 'ឡាតេស្ករការ៉ាមែលទឹកកក (Iced Caramel Latte)', price_khr: 5000, cost_khr: 1800, has_sweet_ice: true, manual_input: '', is_available: true },
-      { id: 16, category_id: 2, name: 'តែក្រូចឆ្មា (Ice lemon tea)', price_khr: 4000, cost_khr: 1400, has_sweet_ice: true, manual_input: '', is_available: true },
-      { id: 17, category_id: 3, name: 'ការ៉ាមែលហ្វ្រាប៉េ (Caramel Frappe)', price_khr: 6000, cost_khr: 2200, has_sweet_ice: true, manual_input: '', is_available: true },
-      { id: 18, category_id: 3, name: 'តែបៃតងហ្វ្រាប៉េ (Grean Tea Frappe)', price_khr: 6000, cost_khr: 2200, has_sweet_ice: true, manual_input: '', is_available: true },
-      { id: 19, category_id: 3, name: 'ស្ត្របឺរីហ្វ្រាប៉េ (Strawberry Frappe)', price_khr: 6000, cost_khr: 2200, has_sweet_ice: true, manual_input: '', is_available: true },
-      { id: 20, category_id: 3, name: 'សូកូឡាក្រឡុក (Chocolate Frappe)', price_khr: 6000, cost_khr: 2200, has_sweet_ice: true, manual_input: '', is_available: true },
-      { id: 21, category_id: 3, name: 'ម៉ូកាហ្វ្រាប៉េ (Mocha Frappe)', price_khr: 6000, cost_khr: 2200, has_sweet_ice: true, manual_input: '', is_available: true },
-      { id: 22, category_id: 3, name: 'កាហ្វេហ្វ្រាប៉េ (Coffee Frappe)', price_khr: 6000, cost_khr: 2200, has_sweet_ice: true, manual_input: '', is_available: true },
-      { id: 23, category_id: 4, name: 'ផាសិន សូដា (Passion Soda)', price_khr: 5000, cost_khr: 1800, has_sweet_ice: true, manual_input: '', is_available: true },
-      { id: 24, category_id: 4, name: 'ស្ត្របឺរី សូដា (Strawberry Soda)', price_khr: 5000, cost_khr: 1800, has_sweet_ice: true, manual_input: '', is_available: true },
-      { id: 25, category_id: 4, name: 'ប៊្លូគុយរ៉ាកាវ សូដា (Blue Curacao Soda)', price_khr: 5000, cost_khr: 1800, has_sweet_ice: true, manual_input: '', is_available: true },
-      { id: 26, category_id: 4, name: 'ប៊្លូបឺរី សូដា (Blueberry Soda)', price_khr: 5000, cost_khr: 1800, has_sweet_ice: true, manual_input: '', is_available: true },
-      { id: 27, category_id: 4, name: 'គីវី សូដា (Kiwi Soda)', price_khr: 5000, cost_khr: 1800, has_sweet_ice: true, manual_input: '', is_available: true },
-      { id: 28, category_id: 5, name: 'តែបៃតងគុជ (Bubble Grean Tea)', price_khr: 6000, cost_khr: 2200, has_sweet_ice: true, manual_input: '', is_available: true },
-      { id: 29, category_id: 5, name: 'តែក្រហមគុជ (Bubble Red Milk Tea)', price_khr: 6000, cost_khr: 2200, has_sweet_ice: true, manual_input: '', is_available: true },
-      { id: 30, category_id: 5, name: 'តែគុជ (Bubble Milk Tea)', price_khr: 6000, cost_khr: 2200, has_sweet_ice: true, manual_input: '', is_available: true },
-      { id: 31, category_id: 5, name: 'សូកូឡាគុជ (Chocolate Buble Tea)', price_khr: 6000, cost_khr: 2200, has_sweet_ice: true, manual_input: '', is_available: true },
-      { id: 32, category_id: 6, name: 'ស្ត្រីង ពណ៌លឿង (Sting Gold)', price_khr: 3000, cost_khr: 2000, has_sweet_ice: false, manual_input: 'price', is_available: true },
-      { id: 33, category_id: 6, name: 'ស្ត្រីង ពណ៌ក្រហម (Sting Strawberry)', price_khr: 3000, cost_khr: 2000, has_sweet_ice: false, manual_input: 'price', is_available: true },
-      { id: 34, category_id: 6, name: 'ស្ព្រៃត៍ (Sprite)', price_khr: 3000, cost_khr: 2000, has_sweet_ice: false, manual_input: 'price', is_available: true },
-      { id: 35, category_id: 6, name: 'កូកាកូឡា (Coca-Cola)', price_khr: 3000, cost_khr: 2000, has_sweet_ice: false, manual_input: 'price', is_available: true },
-      { id: 36, category_id: 6, name: 'ហ្វាន់តា រសជាតិក្រូច (Fanta Orange)', price_khr: 3000, cost_khr: 2000, has_sweet_ice: false, manual_input: 'price', is_available: true },
-      { id: 37, category_id: 6, name: 'ខារ៉ាបាវ (Carabao)', price_khr: 3000, cost_khr: 2000, has_sweet_ice: false, manual_input: 'price', is_available: true },
-      { id: 38, category_id: 6, name: 'រេដប៊ុល (Red Bull)', price_khr: 3000, cost_khr: 2000, has_sweet_ice: false, manual_input: 'price', is_available: true },
-      { id: 39, category_id: 6, name: 'បាឃូស (Bacchus)', price_khr: 3000, cost_khr: 2000, has_sweet_ice: false, manual_input: 'price', is_available: true },
-      { id: 40, category_id: 6, name: 'ឆែមពាន (Champion)', price_khr: 3000, cost_khr: 2000, has_sweet_ice: false, manual_input: 'price', is_available: true },
-      { id: 41, category_id: 6, name: 'វីហ្គ័រ ផៅវ័រ អាយស៍ (Vigor Power Ice)', price_khr: 3000, cost_khr: 2000, has_sweet_ice: false, manual_input: 'price', is_available: true },
-      { id: 42, category_id: 7, name: 'អាហារសម្រន់ (បញ្ចូលឈ្មោះ និងតំលៃដោយដៃ)', price_khr: 4000, cost_khr: 2000, has_sweet_ice: false, manual_input: 'name_and_price', is_available: true }
+      { id: 1, category_id: 1, name: 'សូកូឡា (Chocolate)', price_khr: 4000, cost_khr: 1600, image_url: '', has_sweet_ice: true, manual_input: '', is_available: true },
+      { id: 2, category_id: 1, name: 'កាហ្វេឡាតេ (Cafe Latte)', price_khr: 4000, cost_khr: 1600, image_url: '', has_sweet_ice: true, manual_input: '', is_available: true },
+      { id: 3, category_id: 1, name: 'កាហ្វេម៉ូកា (Mocha)', price_khr: 4000, cost_khr: 1600, image_url: '', has_sweet_ice: true, manual_input: '', is_available: true },
+      { id: 4, category_id: 1, name: 'អាម៉េរិចខាណូ (Americano)', price_khr: 4000, cost_khr: 1400, image_url: '', has_sweet_ice: true, manual_input: '', is_available: true },
+      { id: 5, category_id: 1, name: 'តែបៃតងឡាតេ (Green Tea Latte)', price_khr: 4000, cost_khr: 1600, image_url: '', has_sweet_ice: true, manual_input: '', is_available: true },
+      { id: 6, category_id: 1, name: 'កាពូឈីណូ (Cappuccino)', price_khr: 4000, cost_khr: 1600, image_url: '', has_sweet_ice: true, manual_input: '', is_available: true },
+      { id: 7, category_id: 2, name: 'កាហ្វេទឹកដោះគោទឹកកក (Iced Condensed Milk)', price_khr: 5000, cost_khr: 1800, image_url: '', has_sweet_ice: true, manual_input: '', is_available: true },
+      { id: 8, category_id: 2, name: 'កាហ្វេឡាតេ (Iced Cafe Latte)', price_khr: 5000, cost_khr: 1800, image_url: '', has_sweet_ice: true, manual_input: '', is_available: true },
+      { id: 9, category_id: 2, name: 'ប្រោនស៊ូហ្គ័រ (Brown Sugar)', price_khr: 5000, cost_khr: 1800, image_url: '', has_sweet_ice: true, manual_input: '', is_available: true },
+      { id: 10, category_id: 2, name: 'តែបៃតងទឹកដោះគោទឹកកក (Green Tea Latte)', price_khr: 5000, cost_khr: 1800, image_url: '', has_sweet_ice: true, manual_input: '', is_available: true },
+      { id: 11, category_id: 2, name: 'អាម៉េរិចខាណូ (Americano)', price_khr: 4000, cost_khr: 1400, image_url: '', has_sweet_ice: true, manual_input: '', is_available: true },
+      { id: 12, category_id: 2, name: 'សូកូឡា (Iced Chocolate)', price_khr: 5000, cost_khr: 1800, image_url: '', has_sweet_ice: true, manual_input: '', is_available: true },
+      { id: 13, category_id: 2, name: 'កាពូឈីណូ (Iced Cappuccino)', price_khr: 5000, cost_khr: 1800, image_url: '', has_sweet_ice: true, manual_input: '', is_available: true },
+      { id: 14, category_id: 2, name: 'កាហ្វេម៉ូកា (Iced Mocha)', price_khr: 5000, cost_khr: 1800, image_url: '', has_sweet_ice: true, manual_input: '', is_available: true },
+      { id: 15, category_id: 2, name: 'ឡាតេស្ករការ៉ាមែលទឹកកក (Iced Caramel Latte)', price_khr: 5000, cost_khr: 1800, image_url: '', has_sweet_ice: true, manual_input: '', is_available: true },
+      { id: 16, category_id: 2, name: 'តែក្រូចឆ្មា (Ice lemon tea)', price_khr: 4000, cost_khr: 1400, image_url: '', has_sweet_ice: true, manual_input: '', is_available: true },
+      { id: 17, category_id: 3, name: 'ការ៉ាមែលហ្វ្រាប៉េ (Caramel Frappe)', price_khr: 6000, cost_khr: 2200, image_url: '', has_sweet_ice: true, manual_input: '', is_available: true },
+      { id: 18, category_id: 3, name: 'តែបៃតងហ្វ្រាប៉េ (Grean Tea Frappe)', price_khr: 6000, cost_khr: 2200, image_url: '', has_sweet_ice: true, manual_input: '', is_available: true },
+      { id: 19, category_id: 3, name: 'ស្ត្របឺរីហ្វ្រាប៉េ (Strawberry Frappe)', price_khr: 6000, cost_khr: 2200, image_url: '', has_sweet_ice: true, manual_input: '', is_available: true },
+      { id: 20, category_id: 3, name: 'សូកូឡាក្រឡុក (Chocolate Frappe)', price_khr: 6000, cost_khr: 2200, image_url: '', has_sweet_ice: true, manual_input: '', is_available: true },
+      { id: 21, category_id: 3, name: 'ម៉ូកាហ្វ្រាប៉េ (Mocha Frappe)', price_khr: 6000, cost_khr: 2200, image_url: '', has_sweet_ice: true, manual_input: '', is_available: true },
+      { id: 22, category_id: 3, name: 'កាហ្វេហ្វ្រាប៉េ (Coffee Frappe)', price_khr: 6000, cost_khr: 2200, image_url: '', has_sweet_ice: true, manual_input: '', is_available: true },
+      { id: 23, category_id: 4, name: 'ផាសិន សូដា (Passion Soda)', price_khr: 5000, cost_khr: 1800, image_url: '', has_sweet_ice: true, manual_input: '', is_available: true },
+      { id: 24, category_id: 4, name: 'ស្ត្របឺរី សូដា (Strawberry Soda)', price_khr: 5000, cost_khr: 1800, image_url: '', has_sweet_ice: true, manual_input: '', is_available: true },
+      { id: 25, category_id: 4, name: 'ប៊្លូគុយរ៉ាកាវ សូដា (Blue Curacao Soda)', price_khr: 5000, cost_khr: 1800, image_url: '', has_sweet_ice: true, manual_input: '', is_available: true },
+      { id: 26, category_id: 4, name: 'ប៊្លូបឺរី សូដា (Blueberry Soda)', price_khr: 5000, cost_khr: 1800, image_url: '', has_sweet_ice: true, manual_input: '', is_available: true },
+      { id: 27, category_id: 4, name: 'គីវី សូដា (Kiwi Soda)', price_khr: 5000, cost_khr: 1800, image_url: '', has_sweet_ice: true, manual_input: '', is_available: true },
+      { id: 28, category_id: 5, name: 'តែបៃតងគុជ (Bubble Grean Tea)', price_khr: 6000, cost_khr: 2200, image_url: '', has_sweet_ice: true, manual_input: '', is_available: true },
+      { id: 29, category_id: 5, name: 'តែក្រហមគុជ (Bubble Red Milk Tea)', price_khr: 6000, cost_khr: 2200, image_url: '', has_sweet_ice: true, manual_input: '', is_available: true },
+      { id: 30, category_id: 5, name: 'តែគុជ (Bubble Milk Tea)', price_khr: 6000, cost_khr: 2200, image_url: '', has_sweet_ice: true, manual_input: '', is_available: true },
+      { id: 31, category_id: 5, name: 'សូកូឡាគុជ (Chocolate Buble Tea)', price_khr: 6000, cost_khr: 2200, image_url: '', has_sweet_ice: true, manual_input: '', is_available: true },
+      { id: 32, category_id: 6, name: 'ស្ត្រីង ពណ៌លឿង (Sting Gold)', price_khr: 3000, cost_khr: 2000, image_url: '', has_sweet_ice: false, manual_input: 'price', is_available: true },
+      { id: 33, category_id: 6, name: 'ស្ត្រីង ពណ៌ក្រហម (Sting Strawberry)', price_khr: 3000, cost_khr: 2000, image_url: '', has_sweet_ice: false, manual_input: 'price', is_available: true },
+      { id: 34, category_id: 6, name: 'ស្ព្រៃត៍ (Sprite)', price_khr: 3000, cost_khr: 2000, image_url: '', has_sweet_ice: false, manual_input: 'price', is_available: true },
+      { id: 35, category_id: 6, name: 'កូកាកូឡា (Coca-Cola)', price_khr: 3000, cost_khr: 2000, image_url: '', has_sweet_ice: false, manual_input: 'price', is_available: true },
+      { id: 36, category_id: 6, name: 'ហ្វាន់តា រសជាតិក្រូច (Fanta Orange)', price_khr: 3000, cost_khr: 2000, image_url: '', has_sweet_ice: false, manual_input: 'price', is_available: true },
+      { id: 37, category_id: 6, name: 'ខារ៉ាបាវ (Carabao)', price_khr: 3000, cost_khr: 2000, image_url: '', has_sweet_ice: false, manual_input: 'price', is_available: true },
+      { id: 38, category_id: 6, name: 'រេដប៊ុល (Red Bull)', price_khr: 3000, cost_khr: 2000, image_url: '', has_sweet_ice: false, manual_input: 'price', is_available: true },
+      { id: 39, category_id: 6, name: 'បាឃូស (Bacchus)', price_khr: 3000, cost_khr: 2000, image_url: '', has_sweet_ice: false, manual_input: 'price', is_available: true },
+      { id: 40, category_id: 6, name: 'ឆែមពាន (Champion)', price_khr: 3000, cost_khr: 2000, image_url: '', has_sweet_ice: false, manual_input: 'price', is_available: true },
+      { id: 41, category_id: 6, name: 'វីហ្គ័រ ផៅវ័រ អាយស៍ (Vigor Power Ice)', price_khr: 3000, cost_khr: 2000, image_url: '', has_sweet_ice: false, manual_input: 'price', is_available: true },
+      { id: 42, category_id: 7, name: 'អាហារសម្រន់ (បញ្ចូលឈ្មោះ និងតំលៃដោយដៃ)', price_khr: 4000, cost_khr: 2000, image_url: '', has_sweet_ice: false, manual_input: 'name_and_price', is_available: true }
     ];
 
     const ITEM_PHOTO_MAP = {
@@ -609,6 +616,7 @@
     };
 
     function getItemImage(p) {
+      if (p && p.image_url && String(p.image_url).trim()) return String(p.image_url).trim();
       const name = String((p && p.name) || '').toLowerCase();
       const cat = Number((p && p.category_id) || 0);
       if (name.includes('lemon') || name.includes('ក្រូចឆ្មា')) return ITEM_PHOTO_MAP.lemonTea;
@@ -660,6 +668,12 @@
       return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     }
 
+    function getYesterdayStr_() {
+      const d = new Date();
+      d.setDate(d.getDate() - 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
     function getOrderDayStr_(isoOrStr) {
       if (!isoOrStr) return '';
       const dt = new Date(isoOrStr);
@@ -688,7 +702,6 @@
         return loaded;
       }
       return {
-        lang: 'km',
         dark: false,
         role: 'OWNER',
         token: '',
@@ -757,14 +770,9 @@
     function updateNetworkUi() {
       const online = navigator.onLine;
       document.getElementById('netDot').className = online ? 'dot' : 'dot offline';
-      document.getElementById('netStatusText').textContent = online ? 'Online' : 'Offline';
-      document.getElementById('queueBadge').textContent = `• Queue: ${(state.offlineQueue || []).length}`;
+      document.getElementById('netStatusText').textContent = online ? 'តភ្ជាប់អ៊ីនធឺណិត' : 'ក្រៅបណ្តាញ';
+      document.getElementById('queueBadge').textContent = `• រង់ចាំបញ្ជូន: ${(state.offlineQueue || []).length}`;
       applyRoleAccess();
-    }
-
-    function toggleLang() {
-      state.lang = state.lang === 'en' ? 'km' : 'en';
-      saveLocal();
     }
 
     function toggleTheme() {
@@ -804,7 +812,7 @@
     function loginOfflineFallback() {
       const chosen = document.getElementById('authOfflineRole').value === 'CASHIER' ? 'CASHIER' : 'OWNER';
       const pin = document.getElementById('authPin').value.trim();
-      if (!pin) { alert('❌ សូមបញ្ចូល PIN / Password'); return; }
+      if (!pin) { alert('❌ សូមបញ្ចូលលេខសម្ងាត់ (PIN)'); return; }
       state.role = chosen;
       state.token = '';
       saveLocal();
@@ -830,7 +838,7 @@
         const chosen = document.getElementById('authOfflineRole').value === 'CASHIER' ? 'CASHIER' : 'OWNER';
         const u = document.getElementById('authEmail').value.trim();
         const p = document.getElementById('authPin').value.trim();
-        if (!u || !p) { alert('❌ សូមបញ្ចូល User Name និង PIN'); return; }
+        if (!u || !p) { alert('❌ សូមបញ្ចូលឈ្មោះអ្នកប្រើប្រាស់ និងលេខសម្ងាត់'); return; }
         const res = await callBackend({ action: 'login', email: u, username: u, pin: p });
         state.token = res.token;
         state.role = String(res.role || chosen).toUpperCase() === 'CASHIER' ? 'CASHIER' : 'OWNER';
@@ -839,7 +847,7 @@
         applyRoleAccess();
         await pullServerBootstrap(true);
       } catch (e) {
-        alert('❌ Server Login បរាជ័យ៖ ' + e.message);
+        alert('❌ ចូលតាម Server បរាជ័យ៖ ' + e.message);
       }
     }
 
@@ -888,8 +896,8 @@
 
     function renderCategories() {
       document.getElementById('catBar').innerHTML =
-        `<button class="${activeCat === 'all' ? 'active-tab' : ''}" onclick="activeCat='all';renderProducts();renderCategories();">ទាំងអស់ (All)</button>` +
-        CATEGORIES.map(c => `<button class="${String(activeCat) === String(c.id) ? 'active-tab' : ''}" onclick="activeCat='${c.id}';renderProducts();renderCategories();">${c.name}</button>`).join('');
+        `<button type="button" class="${activeCat === 'all' ? 'active-tab' : ''}" onclick="activeCat='all';renderProducts();renderCategories();">ទាំងអស់ (All)</button>` +
+        CATEGORIES.map(c => `<button type="button" class="${String(activeCat) === String(c.id) ? 'active-tab' : ''}" onclick="activeCat='${c.id}';renderProducts();renderCategories();">${c.name}</button>`).join('');
     }
 
     function renderProducts() {
@@ -1096,7 +1104,7 @@
       document.getElementById('printArea').innerHTML = `
         <div style="font-family:system-ui,'Noto Sans Khmer',sans-serif;width:280px;margin:0 auto;padding:12px;color:#111;font-size:13px;">
           <h2 style="margin:0 0 4px;text-align:center;font-size:18px;">ស័ក្តិ កាហ្វេ (Sak Coffee)</h2>
-          <div style="text-align:center;font-size:11px;color:#555;margin-bottom:10px;">ព្រែកលៀប ភ្នំពេញ | Tel: 098 97 92 06 / 099 97 92 06</div>
+          <div style="text-align:center;font-size:11px;color:#555;margin-bottom:10px;">ព្រែកលៀប ភ្នំពេញ | ទូរស័ព្ទ៖ 098 97 92 06 / 099 97 92 06</div>
           <hr style="border:none;border-top:1px dashed #888;margin:8px 0;" />
           <div style="display:flex;justify-content:space-between;margin:3px 0;"><span>លេខវិក្កយបត្រ៖</span><strong>${o.order_code || '-'}</strong></div>
           <div style="display:flex;justify-content:space-between;margin:3px 0;"><span>កាលបរិច្ឆេទ៖</span><span>${dt}</span></div>
@@ -1156,7 +1164,7 @@
 
     async function syncOfflineQueue(showFeedback) {
       if (!navigator.onLine) { if (showFeedback) alert('ដាច់អ៊ីនធឺណិត'); return; }
-      if (!state.token) { if (showFeedback) alert('បានរក្សាទុកក្នុងម៉ាស៊ីន។ ចុច Role ➔ Server Login ដើម្បី Sync ទៅ Sheet'); return; }
+      if (!state.token) { if (showFeedback) alert('បានរក្សាទុកក្នុងម៉ាស៊ីន។ ចុចប៊ូតុង Role ➔ ចូលតាម Server ដើម្បីបញ្ជូនទៅ Sheet'); return; }
       const rem = [];
       for (const ord of state.offlineQueue) {
         try {
@@ -1168,23 +1176,26 @@
       state.offlineQueue = rem;
       saveLocal();
       await pullServerBootstrap(false);
-      if (showFeedback) alert(`Sync រួចរាល់។ Queue សល់៖ ${state.offlineQueue.length}`);
+      if (showFeedback) alert(`ធ្វើសមកាលកម្មរួចរាល់។ នៅសល់៖ ${state.offlineQueue.length}`);
     }
 
     function renderOrdersTable() {
       const todayStr = getLocalTodayStr_();
       const todayList = state.orders.filter(o => getOrderDayStr_(o.created_at) === todayStr);
-      document.getElementById('ordersTbody').innerHTML = todayList.slice(0, 50).map(o => `
-        <tr>
-          <td><strong>${o.order_code}</strong></td>
-          <td>${new Date(o.created_at).toLocaleTimeString()}</td>
-          <td>${getOrderItemsText_(o)}</td>
-          <td><strong>${fmtMoney(getOrderKhr_(o))}</strong></td>
-          <td>${o.payment_method}</td>
-          <td>${o.status || 'COMPLETED'}</td>
-          <td>${o.synced ? '✅' : '⏳'}</td>
-        </tr>
-      `).join('') || '<tr><td colspan="7" style="color:var(--muted);">មិនទាន់មានវិក្កយបត្រថ្ងៃនេះទេ</td></tr>';
+      document.getElementById('ordersTbody').innerHTML = todayList.slice(0, 30).map(o => {
+        const safeCode = String(o.order_code || '').replace(/'/g, "\\'");
+        return `
+          <tr>
+            <td><strong>${o.order_code}</strong></td>
+            <td>${o.created_at ? new Date(o.created_at).toLocaleTimeString('km-KH') : '-'}</td>
+            <td>${getOrderItemsText_(o)}</td>
+            <td><strong>${fmtMoney(getOrderKhr_(o))}</strong></td>
+            <td>${o.payment_method}</td>
+            <td>${o.synced ? 'រួចរាល់ ✅' : 'រង់ចាំ ⏳'}</td>
+            <td><button type="button" class="chip" onclick="reprintOrder('${safeCode}')">🖨️ ព្រីន</button></td>
+          </tr>
+        `;
+      }).join('') || '<tr><td colspan="7" style="color:var(--muted);">មិនទាន់មានវិក្កយបត្រថ្ងៃនេះទេ</td></tr>';
     }
 
     function renderSalesPage() {
@@ -1197,7 +1208,7 @@
       const q = (document.getElementById('salesSearchInput')?.value || '').trim().toLowerCase();
       document.getElementById('salesHeadingTitle').textContent = fDate
         ? `ប្រវត្តិលក់ប្រចាំថ្ងៃ (${fDate} • ៛)`
-        : `ប្រវត្តិលក់ទាំងអស់ (Sales History • ៛)`;
+        : `ប្រវត្តិលក់ទាំងអស់ (៛)`;
 
       const list = state.orders.filter(o => {
         const matchDate = !fDate || getOrderDayStr_(o.created_at) === fDate;
@@ -1221,7 +1232,7 @@
             <td>${o.payment_method || 'Cash'}</td>
             <td>${o.status || 'COMPLETED'}</td>
             <td>${o.synced ? '✅' : '⏳'}</td>
-            <td><button type="button" class="chip" onclick="reprintOrder('${safeCode}')">🖨️ Reprint</button></td>
+            <td><button type="button" class="chip" onclick="reprintOrder('${safeCode}')">🖨️ ព្រីន</button></td>
           </tr>
         `;
       }).join('') : '<tr><td colspan="9" style="color:var(--muted);">មិនទាន់មានទិន្នន័យទេ</td></tr>';
@@ -1238,6 +1249,7 @@
         return `
           <tr>
             <td>${p.id}</td>
+            <td><img src="${getItemImage(p)}" style="width:42px;height:42px;object-fit:cover;border-radius:6px;" onerror="this.style.display='none'" /></td>
             <td><strong>${p.name}</strong></td>
             <td>${catName}</td>
             <td>${fmtMoney(p.price_khr)}</td>
@@ -1257,6 +1269,7 @@
       document.getElementById('menuCat').value = p.category_id;
       document.getElementById('menuPrice').value = p.price_khr || 0;
       document.getElementById('menuCost').value = p.cost_khr || 0;
+      document.getElementById('menuImageUrl').value = p.image_url || '';
       document.getElementById('menuManual').value = p.manual_input || '';
       document.getElementById('menuSweetIce').checked = Boolean(p.has_sweet_ice);
       document.getElementById('menuAvail').checked = p.is_available !== false;
@@ -1265,6 +1278,7 @@
     function resetMenuForm() {
       document.getElementById('menuForm')?.reset();
       document.getElementById('menuEditId').value = '';
+      document.getElementById('menuImageUrl').value = '';
       document.getElementById('menuAvail').checked = true;
     }
 
@@ -1277,6 +1291,7 @@
         category_id: Number(document.getElementById('menuCat').value || 1),
         price_khr: Math.round(parseNumClean_(document.getElementById('menuPrice').value)),
         cost_khr: Math.round(parseNumClean_(document.getElementById('menuCost').value)),
+        image_url: document.getElementById('menuImageUrl').value.trim(),
         manual_input: document.getElementById('menuManual').value,
         has_sweet_ice: document.getElementById('menuSweetIce').checked,
         is_available: document.getElementById('menuAvail').checked
@@ -1287,7 +1302,7 @@
       saveLocal();
       resetMenuForm();
       renderAll();
-      alert('✅ បានរក្សាទុកមុខទំនិញរួចរាល់!');
+      alert('✅ បានរក្សាទុកមុខទំនិញ និងរូបភាពរួចរាល់!');
     }
 
     function renderDashboard() {
@@ -1454,6 +1469,97 @@
       }).join('');
     }
 
+    function calcOrderCostKhr_(o) {
+      const rate = Number(state.exchangeRate || DEFAULT_RATE);
+      if (Array.isArray(o.items) && o.items.length) {
+        return o.items.reduce((sum, it) => {
+          const prod = (state.products || CATALOG_42).find(p => String(p.id) === String(it.product_id));
+          const cKhr = parseNumClean_(it.unit_cost_khr) || (prod ? (parseNumClean_(prod.cost_khr) || parseNumClean_(prod.cost_usd) * rate) : 0);
+          return sum + Math.round(cKhr) * Number(it.qty || 1);
+        }, 0);
+      }
+      return 0;
+    }
+
+    function getTopSoldSummary_(ordersList) {
+      const counts = {};
+      (ordersList || []).forEach(o => {
+        if (Array.isArray(o.items) && o.items.length) {
+          o.items.forEach(it => {
+            const nm = String(it.name || '').trim();
+            if (!nm) return;
+            counts[nm] = (counts[nm] || 0) + Number(it.qty || 1);
+          });
+        } else {
+          getOrderItemsText_(o).split(',').forEach(part => {
+            const clean = part.trim();
+            if (!clean || clean === '—') return;
+            const m = clean.match(/^(.*?)\s*x(\d+)$/i);
+            const itemName = m ? m[1].trim() : clean;
+            const q = m ? Number(m[2]) : 1;
+            counts[itemName] = (counts[itemName] || 0) + q;
+          });
+        }
+      });
+      return Object.entries(counts).sort((a, b) => b[1] - a[1]);
+    }
+
+    function runAiQuestion(rawQ) {
+      const q = String(rawQ || '').trim();
+      const ql = q.toLowerCase();
+      const todayStr = getLocalTodayStr_();
+      const yesterdayStr = getYesterdayStr_();
+
+      const todayOrders = state.orders.filter(o => getOrderDayStr_(o.created_at) === todayStr);
+      const yOrders = state.orders.filter(o => getOrderDayStr_(o.created_at) === yesterdayStr);
+      const todayExp = state.expenses.filter(e => getOrderDayStr_(e.created_at) === todayStr);
+      const yExp = state.expenses.filter(e => getOrderDayStr_(e.created_at) === yesterdayStr);
+
+      const todayRev = todayOrders.reduce((s, o) => s + getOrderKhr_(o), 0);
+      const yRev = yOrders.reduce((s, o) => s + getOrderKhr_(o), 0);
+      const todayCost = todayOrders.reduce((s, o) => s + calcOrderCostKhr_(o), 0) + todayExp.reduce((s, e) => s + parseNumClean_(e.amount_khr), 0);
+      const yCost = yOrders.reduce((s, o) => s + calcOrderCostKhr_(o), 0) + yExp.reduce((s, e) => s + parseNumClean_(e.amount_khr), 0);
+
+      const allRev = state.orders.reduce((s, o) => s + getOrderKhr_(o), 0);
+      const allCost = state.orders.reduce((s, o) => s + calcOrderCostKhr_(o), 0) + state.expenses.reduce((s, e) => s + parseNumClean_(e.amount_khr), 0);
+
+      if (ql.includes('ម្សិលមិញ') || ql.includes('yesterday')) {
+        document.getElementById('aiReplyBox').textContent = [
+          `📅 របាយការណ៍លក់ថ្ងៃម្សិលមិញ (${yesterdayStr}) — ស័ក្តិ កាហ្វេ`,
+          `• ចំនួនវិក្កយបត្រ៖ ${yOrders.length}`,
+          `• ចំណូលលក់បាន៖ ${fmtMoney(yRev)}`,
+          `• ថ្លៃដើម & ចំណាយ៖ ${fmtMoney(yCost)}`,
+          `• ប្រាក់ចំណេញសុទ្ធ៖ ${fmtMoney(yRev - yCost)}`
+        ].join('\n');
+        return;
+      }
+
+      if (ql.includes('លក់ដាច់')) {
+        const ranked = getTopSoldSummary_(state.orders).slice(0, 8);
+        document.getElementById('aiReplyBox').textContent = ranked.length
+          ? ['🏆 មុខទំនិញលក់ដាច់ជាងគេ — ស័ក្តិ កាហ្វេ', ...ranked.map(([nm, qty], idx) => `${idx + 1}. ${nm} — លក់បាន ${qty}`)].join('\n')
+          : '🏆 មិនទាន់មានទិន្នន័យមុខទំនិញលក់ចេញនៅឡើយទេ។';
+        return;
+      }
+
+      if (ql.includes('ចំណេញ')) {
+        document.getElementById('aiReplyBox').textContent = [
+          `💰 របាយការណ៍ប្រាក់ចំណេញ — ស័ក្តិ កាហ្វេ`,
+          `• ថ្ងៃនេះ (${todayStr})៖ ចំណូល ${fmtMoney(todayRev)} | ដើម+ចំណាយ ${fmtMoney(todayCost)} | ចំណេញសុទ្ធ ${fmtMoney(todayRev - todayCost)}`,
+          `• សរុបទាំងអស់៖ ចំណូល ${fmtMoney(allRev)} | ដើម+ចំណាយ ${fmtMoney(allCost)} | ចំណេញសុទ្ធ ${fmtMoney(allRev - allCost)}`
+        ].join('\n');
+        return;
+      }
+
+      document.getElementById('aiReplyBox').textContent = [
+        `📊 របាយការណ៍លក់ថ្ងៃនេះ (${todayStr}) — ស័ក្តិ កាហ្វេ`,
+        `• ចំនួនវិក្កយបត្រ៖ ${todayOrders.length}`,
+        `• ចំណូលលក់បានថ្ងៃនេះ៖ ${fmtMoney(todayRev)}`,
+        `• ថ្លៃដើម & ចំណាយថ្ងៃនេះ៖ ${fmtMoney(todayCost)}`,
+        `• ចំណេញសុទ្ធថ្ងៃនេះ៖ ${fmtMoney(todayRev - todayCost)}`
+      ].join('\n');
+    }
+
     function askAiPreset(q) {
       document.getElementById('aiPromptInput').value = q;
       runAiQuestion(q);
@@ -1465,23 +1571,16 @@
       if (q) runAiQuestion(q);
     }
 
-    function runAiQuestion(q) {
-      const rev = state.orders.reduce((s, o) => s + getOrderKhr_(o), 0);
-      const exp = state.expenses.reduce((s, e) => s + parseNumClean_(e.amount_khr), 0);
-      document.getElementById('aiReplyBox').textContent =
-        `សំណួរ៖ ${q}\n• វិក្កយបត្រសរុប៖ ${state.orders.length}\n• ចំណូលសរុប៖ ${fmtMoney(rev)}\n• ចំណាយសរុប៖ ${fmtMoney(exp)}\n• ចំណូលសុទ្ធ៖ ${fmtMoney(rev - exp)}`;
-    }
-
     function saveConfig() {
       state.apiUrl = document.getElementById('cfgApiUrl').value.trim() || DEFAULT_API_URL;
       state.exchangeRate = Number(document.getElementById('cfgRate').value || DEFAULT_RATE);
       saveLocal();
       renderAll();
-      alert('✅ រក្សាទុករួចរាល់!');
+      alert('✅ រក្សាទុកការកំណត់រួចរាល់!');
     }
 
     function exportOrdersCsv() {
-      const rows = [['Code', 'Date', 'Items', 'Total KHR', 'Payment', 'Status', 'Synced']];
+      const rows = [['លេខកូដ', 'កាលបរិច្ឆេទ', 'មុខទំនិញ', 'សរុប (រៀល)', 'ការទូទាត់', 'ស្ថានភាព', 'បញ្ជូន']];
       state.orders.forEach(o => rows.push([o.order_code, o.created_at, getOrderItemsText_(o), getOrderKhr_(o), o.payment_method, o.status, o.synced]));
       const blob = new Blob([rows.map(r => r.map(x => `"${String(x ?? '').replace(/"/g, '""')}"`).join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a');
