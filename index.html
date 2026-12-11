@@ -133,8 +133,8 @@
     .cart-top { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
     .mod-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; font-size: 11px; }
     .chip {
-      padding: 4px 9px; border-radius: 6px; border: 1px solid var(--border);
-      background: var(--surface-2); color: var(--ink); font-size: 11px; font-weight: 600;
+      padding: 5px 10px; border-radius: 7px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--ink); font-size: 12px; font-weight: 600;
       white-space: nowrap;
     }
     .chip.on { background: var(--coffee-2); color: #fff; border-color: var(--coffee-2); }
@@ -241,7 +241,7 @@
     <div class="top-actions">
       <button type="button" class="btn-ghost" onclick="toggleTheme()">🌓 ពន្លឺ/ងងឹត</button>
       <button type="button" class="btn-ghost" onclick="syncOfflineQueue(true)">ធ្វើសមកាលកម្ម</button>
-      <button type="button" class="btn-gold" onclick="openAuthModal()" id="btnAuth">ម្ចាស់ (OWNER)</button>
+      <button type="button" class="btn-gold" onclick="openAuthModal()" id="btnAuth">អ្នកលក់ (CASHIER)</button>
     </div>
   </header>
 
@@ -597,8 +597,9 @@
   <div id="printArea"></div>
 
   <script>
-    const STORAGE_KEY = 'sak_coffee_pos_state_km_v6';
+    const STORAGE_KEY = 'sak_coffee_pos_state_km_v7';
     const LEGACY_KEYS = [
+      'sak_coffee_pos_state_km_v6',
       'sak_coffee_pos_state_km_v5',
       'sak_coffee_pos_state_km_v4',
       'sak_coffee_pos_state_km_v3',
@@ -741,10 +742,15 @@
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
 
+    function isJsonLike_(val) {
+      const s = String(val || '').trim();
+      return s.startsWith('{') || s.startsWith('[');
+    }
+
     function getOrderDayStr_(isoOrStr) {
       if (!isoOrStr) return '';
       const s = String(isoOrStr).trim();
-      if (s.startsWith('[')) return '';
+      if (isJsonLike_(s)) return '';
       const dt = new Date(s);
       if (!isNaN(dt.getTime())) {
         return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
@@ -755,10 +761,43 @@
     function formatOrderDateTime_(isoOrStr) {
       if (!isoOrStr) return '—';
       const s = String(isoOrStr).trim();
-      if (s.startsWith('[')) return '—';
+      if (isJsonLike_(s)) return '—';
       const dt = new Date(s);
       if (!isNaN(dt.getTime())) return dt.toLocaleString('km-KH');
       return s;
+    }
+
+    function normalizeOrderRow_(raw) {
+      if (!raw || typeof raw !== 'object') return null;
+      const o = { ...raw };
+      // ជួសជុលជួរដែលបោះ JSON String ចូលទៅក្នុង created_at ឬ items_summary
+      if (isJsonLike_(o.created_at) && !o.items_json) {
+        o.items_json = String(o.created_at).trim();
+        o.created_at = '';
+      }
+      if (isJsonLike_(o.items_summary) && !o.items_json) {
+        o.items_json = String(o.items_summary).trim();
+        o.items_summary = '';
+      }
+      const code = String(o.order_code || o.id || '').trim();
+      if (!code || code === '-') return null;
+      o.order_code = code;
+      if (!o.created_at) {
+        const m = code.match(/^SC-(\d{2})(\d{2})(\d{2})-/);
+        if (m) {
+          o.created_at = `20${m[1]}-${m[2]}-${m[3]}T12:00:00.000Z`;
+        } else {
+          o.created_at = new Date().toISOString();
+        }
+      }
+      if (!o.order_type || isJsonLike_(o.order_type) || String(o.order_type).includes(':')) {
+        o.order_type = 'Takeaway';
+      }
+      const pay = String(o.payment_method || '').trim();
+      if (!pay || isJsonLike_(pay) || pay.toUpperCase() === 'COMPLETED') {
+        o.payment_method = 'Cash';
+      }
+      return o;
     }
 
     function loadState() {
@@ -790,6 +829,9 @@
         if (!Array.isArray(loaded.ingredients)) loaded.ingredients = [];
         if (!Array.isArray(loaded.recipes)) loaded.recipes = [];
         if (!Array.isArray(loaded.expenses)) loaded.expenses = [];
+        // បើមិនទាន់មាន PIN verified session ឱ្យចាប់ផ្តើមជា CASHIER ដើម្បីកុំឱ្យចូលផ្ទាំងម្ចាស់អូតូដោយគ្មាន PIN
+        loaded.role = 'CASHIER';
+        loaded.token = '';
         loaded.orders = mergeOrdersByCode_(loaded.orders || [], legacyOrders, loaded.offlineQueue || []);
         if (legacyExpenses.length && !loaded.expenses.length) loaded.expenses = legacyExpenses;
         return loaded;
@@ -797,7 +839,7 @@
 
       return {
         dark: false,
-        role: 'OWNER',
+        role: 'CASHIER',
         token: '',
         apiUrl: savedUrl,
         exchangeRate: savedRate,
@@ -843,7 +885,7 @@
     }
 
     function applyRoleAccess() {
-      const isCashier = String(state.role || 'OWNER').toUpperCase() === 'CASHIER';
+      const isCashier = String(state.role || 'CASHIER').toUpperCase() === 'CASHIER';
       const posTab = document.getElementById('tab-pos');
       const salesTab = document.getElementById('tab-sales');
       const ownerTabs = ['tab-menu', 'tab-reports', 'tab-dashboard', 'tab-inventory', 'tab-ai', 'tab-settings'];
@@ -899,7 +941,7 @@
     }
 
     function openAuthModal() {
-      document.getElementById('authOfflineRole').value = state.role === 'CASHIER' ? 'CASHIER' : 'OWNER';
+      document.getElementById('authOfflineRole').value = state.role === 'OWNER' ? 'OWNER' : 'CASHIER';
       document.getElementById('authPin').value = '';
       document.getElementById('authModal').classList.add('open');
     }
@@ -909,7 +951,7 @@
     }
 
     function loginOfflineFallback() {
-      const chosen = document.getElementById('authOfflineRole').value === 'CASHIER' ? 'CASHIER' : 'OWNER';
+      const chosen = document.getElementById('authOfflineRole').value === 'OWNER' ? 'OWNER' : 'CASHIER';
       const pin = document.getElementById('authPin').value.trim();
       if (!pin) { alert('❌ សូមបញ្ចូលលេខសម្ងាត់ (PIN)'); return; }
       state.role = chosen;
@@ -934,13 +976,13 @@
 
     async function loginServer() {
       try {
-        const chosen = document.getElementById('authOfflineRole').value === 'CASHIER' ? 'CASHIER' : 'OWNER';
+        const chosen = document.getElementById('authOfflineRole').value === 'OWNER' ? 'OWNER' : 'CASHIER';
         const u = document.getElementById('authEmail').value.trim();
         const p = document.getElementById('authPin').value.trim();
         if (!u || !p) { alert('❌ សូមបញ្ចូលឈ្មោះអ្នកប្រើប្រាស់ និងលេខសម្ងាត់'); return; }
         const res = await callBackend({ action: 'login', email: u, username: u, pin: p });
         state.token = res.token;
-        state.role = String(res.role || chosen).toUpperCase() === 'CASHIER' ? 'CASHIER' : 'OWNER';
+        state.role = String(res.role || chosen).toUpperCase() === 'OWNER' ? 'OWNER' : 'CASHIER';
         saveLocal();
         closeAuthModal();
         applyRoleAccess();
@@ -952,17 +994,13 @@
 
     function mergeOrdersByCode_(serverOrders, localOrders, queueOrders) {
       const map = new Map();
-      (serverOrders || []).forEach(o => {
-        const k = String(o.order_code || o.id || '').trim();
-        if (k) map.set(k, { ...o, synced: true });
-      });
-      (localOrders || []).forEach(o => {
-        const k = String(o.order_code || o.id || '').trim();
-        if (k && !map.has(k)) map.set(k, o);
-      });
-      (queueOrders || []).forEach(o => {
-        const k = String(o.order_code || o.id || '').trim();
-        if (k && !map.has(k)) map.set(k, { ...o, synced: false });
+      [...(serverOrders || []), ...(localOrders || []), ...(queueOrders || [])].forEach(raw => {
+        const norm = normalizeOrderRow_(raw);
+        if (!norm) return;
+        const k = norm.order_code;
+        if (!map.has(k)) {
+          map.set(k, { ...norm, synced: Boolean(raw.synced || (serverOrders || []).includes(raw)) });
+        }
       });
       return Array.from(map.values()).sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
     }
@@ -1182,9 +1220,9 @@
         if (names.length) return names.join(', ');
       }
       const sum = String(o.items_summary || o.item_name || o.product_name || '').trim();
-      if (sum && !sum.startsWith('[')) return sum;
+      if (sum && !isJsonLike_(sum)) return sum;
       const rawJson = String(o.items_json || sum || '').trim();
-      if (rawJson.startsWith('[')) {
+      if (isJsonLike_(rawJson)) {
         try {
           const arr = JSON.parse(rawJson);
           if (Array.isArray(arr) && arr.length) {
