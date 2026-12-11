@@ -1,4 +1,4 @@
-const STORAGE_KEY = 'sak_coffee_ai_state_khr_4000_v11';
+const STORAGE_KEY = 'sak_coffee_ai_state_khr_4000_v12';
 const SAVED_URL_KEY = 'sak_coffee_saved_api_url';
 const SAVED_RATE_KEY = 'sak_coffee_saved_rate';
 const DEFAULT_RATE = 4000;
@@ -825,6 +825,38 @@ async function syncOfflineQueue(showFeedback) {
   if (showFeedback) alert(`ធ្វើសមកាលកម្មរួចរាល់។ នៅសល់ Queue: ${state.offlineQueue.length}`);
 }
 
+function getOrderItemsText_(o) {
+  if (Array.isArray(o.items) && o.items.length) {
+    const names = o.items.map(it => {
+      const nm = String(it.name || it.product_name || it.title || '').trim();
+      if (!nm) return '';
+      const mod = [it.size, it.sugar_level].filter(Boolean).join(', ');
+      return `${nm}${mod ? ' (' + mod + ')' : ''} x${it.qty || 1}`;
+    }).filter(Boolean);
+    if (names.length) return names.join(', ');
+  }
+
+  const sum = String(o.items_summary || o.item_name || o.product_name || '').trim();
+  if (sum && !sum.startsWith('[')) return sum;
+
+  const rawJson = String(o.items_json || '').trim();
+  if (rawJson.startsWith('[')) {
+    try {
+      const arr = JSON.parse(rawJson);
+      if (Array.isArray(arr) && arr.length) {
+        const parsedNames = arr.map(it => {
+          const nm = String(it.name || it.product_name || '').trim();
+          if (!nm) return '';
+          return `${nm}${it.size ? ' (' + it.size + ')' : ''} x${it.qty || 1}`;
+        }).filter(Boolean);
+        if (parsedNames.length) return parsedNames.join(', ');
+      }
+    } catch (e) {}
+  }
+
+  return 'ទំនិញបញ្ចូលដោយដៃ';
+}
+
 function renderOrdersTable() {
   const tbody = document.getElementById('ordersTbody');
   if (!tbody) return;
@@ -854,20 +886,6 @@ function clearTodaySalesSession() {
   state.orders = state.orders.filter(o => getOrderDayStr_(o.created_at) !== targetDay);
   saveLocal();
   renderAll();
-}
-
-function getOrderItemsText_(o) {
-  if (Array.isArray(o.items) && o.items.length) {
-    const names = o.items.map(it => {
-      const nm = String(it.name || '').trim() || 'មុខទំនិញ';
-      const mod = [it.size, it.sugar_level].filter(Boolean).join(', ');
-      return `${nm}${mod ? ' (' + mod + ')' : ''} x${it.qty || 1}`;
-    }).filter(Boolean);
-    if (names.length) return names.join(', ');
-  }
-  const sum = String(o.items_summary || '').trim();
-  if (sum && !sum.startsWith('[')) return sum;
-  return 'មុខទំនិញ';
 }
 
 function renderSalesPage() {
