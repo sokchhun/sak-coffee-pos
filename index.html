@@ -255,6 +255,23 @@
             </div>
             <div class="product-grid" id="productGrid"></div>
           </div>
+
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong>ប្រវត្តិលក់ថ្ងៃនេះ (៛)</strong>
+              <button type="button" class="chip" onclick="exportOrdersCsv()">Export CSV</button>
+            </div>
+            <div style="overflow:auto;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Code</th><th>Time</th><th>Items</th><th>Total (៛)</th><th>Payment</th><th>Status</th><th>Sync</th>
+                  </tr>
+                </thead>
+                <tbody id="ordersTbody"></tbody>
+              </table>
+            </div>
+          </div>
         </div>
 
         <div class="card">
@@ -282,18 +299,18 @@
           </div>
 
           <div class="quick-cash">
-            <button class="chip" onclick="setQuickKhr(5000)">5,000៛</button>
-            <button class="chip" onclick="setQuickKhr(10000)">10,000៛</button>
-            <button class="chip" onclick="setQuickKhr(20000)">20,000៛</button>
-            <button class="chip" onclick="setQuickKhr(50000)">50,000៛</button>
+            <button type="button" class="chip" onclick="setQuickKhr(5000)">5,000៛</button>
+            <button type="button" class="chip" onclick="setQuickKhr(10000)">10,000៛</button>
+            <button type="button" class="chip" onclick="setQuickKhr(20000)">20,000៛</button>
+            <button type="button" class="chip" onclick="setQuickKhr(50000)">50,000៛</button>
           </div>
 
           <div class="t-row" style="margin-top:8px;"><span>ប្រាក់អាប់៖</span><strong id="uiChange">0 ៛</strong></div>
 
           <div class="checkout-actions">
-            <button class="primary" onclick="checkoutOrder(false)">គិតលុយ & រក្សាទុក</button>
-            <button class="secondary" onclick="checkoutOrder(true)">Print</button>
-            <button class="secondary" onclick="clearCart()">Clear</button>
+            <button type="button" class="primary" onclick="checkoutOrder(false)">គិតលុយ & រក្សាទុក</button>
+            <button type="button" class="secondary" onclick="checkoutOrder(true)">Print</button>
+            <button type="button" class="secondary" onclick="clearCart()">Clear</button>
           </div>
         </div>
       </div>
@@ -463,9 +480,9 @@
       <div class="card">
         <strong>🤖 ជំនួយការ AI — ស័ក្តិ កាហ្វេ (៛)</strong>
         <div class="row-flex" style="margin-top:10px;">
-          <button class="chip" onclick="askAiPreset('សង្ខេបការលក់ ចំណាយ និងចំណូលសុទ្ធថ្ងៃនេះ ជាលុយរៀល')">សង្ខេបថ្ងៃនេះ</button>
-          <button class="chip" onclick="askAiPreset('តើមុខទំនិញណាខ្លះលក់ដាច់ជាងគេ?')">🏆 មុខលក់ដាច់</button>
-          <button class="chip" onclick="askAiPreset('ផ្ទៀងផ្ទាត់ស្តុកវត្ថុធាតុដើមទាំងអស់')">ផ្ទៀងផ្ទាត់ស្តុក</button>
+          <button type="button" class="chip" onclick="askAiPreset('សង្ខេបការលក់ ចំណាយ និងចំណូលសុទ្ធថ្ងៃនេះ ជាលុយរៀល')">សង្ខេបថ្ងៃនេះ</button>
+          <button type="button" class="chip" onclick="askAiPreset('តើមុខទំនិញណាខ្លះលក់ដាច់ជាងគេ?')">🏆 មុខលក់ដាច់</button>
+          <button type="button" class="chip" onclick="askAiPreset('ផ្ទៀងផ្ទាត់ស្តុកវត្ថុធាតុដើមទាំងអស់')">ផ្ទៀងផ្ទាត់ស្តុក</button>
         </div>
         <form onsubmit="submitAiPrompt(event)" class="row-flex" style="margin-top:10px;">
           <input id="aiPromptInput" class="grow" placeholder="សួរជំនួយការ AI អំពីការលក់ ចំណាយ ស្តុក..." />
@@ -483,7 +500,10 @@
           <input id="cfgApiUrl" placeholder="https://script.google.com/macros/s/.../exec" />
           <label>អត្រាប្តូរប្រាក់ (1 USD = ? KHR)</label>
           <input id="cfgRate" type="number" step="1" value="4000" />
-          <button class="primary" style="max-width:180px;margin-top:6px;" onclick="saveConfig()">Save Config</button>
+          <div class="row-flex" style="margin-top:6px;">
+            <button type="button" class="primary" style="max-width:180px;" onclick="saveConfig()">Save Config</button>
+            <button type="button" class="secondary" onclick="resetCatalogTo42()">ស្ដារម៉ឺនុយ ៤២ មុខដើម</button>
+          </div>
         </div>
       </div>
     </section>
@@ -502,17 +522,17 @@
         </select>
       </div>
       <div class="row-flex" style="margin-top:12px;">
-        <button class="primary" onclick="loginServer()">Server Login</button>
-        <button class="secondary" onclick="loginOfflineFallback()">Offline Session</button>
+        <button type="button" class="primary" onclick="loginServer()">Server Login</button>
+        <button type="button" class="secondary" onclick="loginOfflineFallback()">Offline Session</button>
       </div>
-      <button class="secondary" style="width:100%;margin-top:8px;" onclick="closeAuthModal()">Close</button>
+      <button type="button" class="secondary" style="width:100%;margin-top:8px;" onclick="closeAuthModal()">Close</button>
     </div>
   </div>
 
   <div id="printArea"></div>
 
   <script>
-    const STORAGE_KEY = 'sak_coffee_pos_state_0612_v1';
+    const STORAGE_KEY = 'sak_coffee_pos_state_0612_v2';
     const SAVED_URL_KEY = 'sak_coffee_saved_api_url';
     const SAVED_RATE_KEY = 'sak_coffee_saved_rate';
     const DEFAULT_RATE = 4000;
@@ -635,6 +655,11 @@
       return 0;
     }
 
+    function getLocalTodayStr_() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
+
     function getOrderDayStr_(isoOrStr) {
       if (!isoOrStr) return '';
       const dt = new Date(isoOrStr);
@@ -656,7 +681,7 @@
       if (loaded) {
         loaded.apiUrl = loaded.apiUrl || savedUrl;
         loaded.exchangeRate = savedRate || DEFAULT_RATE;
-        loaded.products = Array.isArray(loaded.products) && loaded.products.length ? loaded.products : CATALOG_42;
+        loaded.products = Array.isArray(loaded.products) && loaded.products.length ? loaded.products : CATALOG_42.slice();
         if (!Array.isArray(loaded.ingredients)) loaded.ingredients = [];
         if (!Array.isArray(loaded.recipes)) loaded.recipes = [];
         if (!Array.isArray(loaded.expenses)) loaded.expenses = [];
@@ -696,6 +721,14 @@
       localStorage.setItem(SAVED_RATE_KEY, String(state.exchangeRate || DEFAULT_RATE));
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       updateNetworkUi();
+    }
+
+    function resetCatalogTo42() {
+      if (!confirm('ស្ដារបញ្ជីមុខទំនិញទាំង ៤២ មុខត្រឡប់ទៅតម្លៃដើមវិញមែនទេ?')) return;
+      state.products = CATALOG_42.slice();
+      saveLocal();
+      renderAll();
+      alert('✅ បានស្ដារម៉ឺនុយ ៤២ មុខដើមរួចរាល់!');
     }
 
     function fmtMoney(khr) {
@@ -974,18 +1007,18 @@
           <div class="cart-top">
             <strong>${item.name} ${item.size ? '(' + item.size + ')' : ''} — ${fmtMoney(item.unit_price_khr * item.qty)}</strong>
             <div>
-              <button class="chip" onclick="cart[${idx}].qty=Math.max(1,cart[${idx}].qty-1);renderCart();">-</button>
+              <button type="button" class="chip" onclick="cart[${idx}].qty=Math.max(1,cart[${idx}].qty-1);renderCart();">-</button>
               <strong> ${item.qty} </strong>
-              <button class="chip" onclick="cart[${idx}].qty++;renderCart();">+</button>
-              <button class="chip danger" onclick="cart.splice(${idx},1);renderCart();">x</button>
+              <button type="button" class="chip" onclick="cart[${idx}].qty++;renderCart();">+</button>
+              <button type="button" class="chip danger" onclick="cart.splice(${idx},1);renderCart();">x</button>
             </div>
           </div>
           ${item.size ? `
           <div class="mod-row">
             <span>ទំហំ:</span>
-            ${['M','L'].map(sz => `<button class="chip ${item.size===sz?'on':''}" onclick="setCartSize(${idx},'${sz}')">${sz}${sz==='L'?' (+2,000៛)':''}</button>`).join('')}
+            ${['M','L'].map(sz => `<button type="button" class="chip ${item.size===sz?'on':''}" onclick="setCartSize(${idx},'${sz}')">${sz}${sz==='L'?' (+2,000៛)':''}</button>`).join('')}
             <span>ផ្អែម:</span>
-            ${['0%','50%','100%'].map(sg => `<button class="chip ${item.sugar_level===sg?'on':''}" onclick="cart[${idx}].sugar_level='${sg}';renderCart();">${sg}</button>`).join('')}
+            ${['0%','50%','100%'].map(sg => `<button type="button" class="chip ${item.sugar_level===sg?'on':''}" onclick="cart[${idx}].sugar_level='${sg}';renderCart();">${sg}</button>`).join('')}
           </div>` : ''}
         </div>
       `).join('') : '<div style="color:var(--muted);">មិនទាន់មានទំនិញក្នុងកន្ត្រកទេ</div>';
@@ -1138,6 +1171,22 @@
       if (showFeedback) alert(`Sync រួចរាល់។ Queue សល់៖ ${state.offlineQueue.length}`);
     }
 
+    function renderOrdersTable() {
+      const todayStr = getLocalTodayStr_();
+      const todayList = state.orders.filter(o => getOrderDayStr_(o.created_at) === todayStr);
+      document.getElementById('ordersTbody').innerHTML = todayList.slice(0, 50).map(o => `
+        <tr>
+          <td><strong>${o.order_code}</strong></td>
+          <td>${new Date(o.created_at).toLocaleTimeString()}</td>
+          <td>${getOrderItemsText_(o)}</td>
+          <td><strong>${fmtMoney(getOrderKhr_(o))}</strong></td>
+          <td>${o.payment_method}</td>
+          <td>${o.status || 'COMPLETED'}</td>
+          <td>${o.synced ? '✅' : '⏳'}</td>
+        </tr>
+      `).join('') || '<tr><td colspan="7" style="color:var(--muted);">មិនទាន់មានវិក្កយបត្រថ្ងៃនេះទេ</td></tr>';
+    }
+
     function renderSalesPage() {
       const low = (state.ingredients || []).filter(i => Number(i.stock_qty || 0) <= Number(i.min_stock_qty || 0));
       document.getElementById('salesStockAlert').innerHTML = low.length
@@ -1180,7 +1229,10 @@
 
     function renderMenuManager() {
       const catSel = document.getElementById('menuCat');
+      const curCat = catSel.value;
       catSel.innerHTML = CATEGORIES.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+      if (curCat) catSel.value = curCat;
+
       document.getElementById('menuTbody').innerHTML = (state.products || []).map(p => {
         const catName = CATEGORIES.find(c => Number(c.id) === Number(p.category_id))?.name || p.category_id;
         return `
@@ -1191,7 +1243,7 @@
             <td>${fmtMoney(p.price_khr)}</td>
             <td>${fmtMoney(p.cost_khr)}</td>
             <td>${p.is_available === false ? '⛔' : '✅'}</td>
-            <td><button class="chip" onclick="editMenuItem('${p.id}')">កែ</button></td>
+            <td><button type="button" class="chip" onclick="editMenuItem('${p.id}')">កែ</button></td>
           </tr>
         `;
       }).join('');
@@ -1213,6 +1265,7 @@
     function resetMenuForm() {
       document.getElementById('menuForm')?.reset();
       document.getElementById('menuEditId').value = '';
+      document.getElementById('menuAvail').checked = true;
     }
 
     function submitMenuForm(e) {
@@ -1229,11 +1282,12 @@
         is_available: document.getElementById('menuAvail').checked
       };
       const idx = state.products.findIndex(x => String(x.id) === String(prod.id));
-      if (idx >= 0) state.products[idx] = prod;
+      if (idx >= 0) state.products[idx] = { ...state.products[idx], ...prod };
       else state.products.push(prod);
       saveLocal();
       resetMenuForm();
       renderAll();
+      alert('✅ បានរក្សាទុកមុខទំនិញរួចរាល់!');
     }
 
     function renderDashboard() {
@@ -1445,6 +1499,7 @@
       renderCategories();
       renderProducts();
       renderCart();
+      renderOrdersTable();
       renderSalesPage();
       renderMenuManager();
       renderDashboard();
