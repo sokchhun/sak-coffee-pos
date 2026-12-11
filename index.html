@@ -323,13 +323,13 @@
       </div>
     </section>
 
-    <!-- ផ្ទាំងប្រវត្តិលក់ (បង្ហាញតាមថ្ងៃ ហើយរើសថ្ងៃខែមើលប្រវត្តិចាស់ៗ) -->
+    <!-- ផ្ទាំងប្រវត្តិលក់ -->
     <section id="view-sales" class="view">
       <div id="salesStockAlert"></div>
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
           <div>
-            <strong style="font-size:16px;" id="salesHeadingTitle">ប្រវត្តិលក់ប្រចាំថ្ងៃ (៛)</strong>
+            <strong style="font-size:16px;" id="salesHeadingTitle">ប្រវត្តិលក់ទាំងអស់ (៛)</strong>
             <div id="salesSummaryBar" style="font-size:12px;color:var(--muted);margin-top:3px;">វិក្កយបត្រ៖ 0 | ចំណូលសរុប៖ 0 ៛</div>
           </div>
           <div class="row-flex">
@@ -362,7 +362,7 @@
       </div>
     </section>
 
-    <!-- ផ្ទាំងគ្រប់គ្រងម៉ឺនុយ (បញ្ចូលទំនិញថ្មី និងកែ/ដាក់រូបទំនិញ) -->
+    <!-- ផ្ទាំងគ្រប់គ្រងម៉ឺនុយ -->
     <section id="view-menu" class="view">
       <div class="grid-2">
         <div class="card">
@@ -697,7 +697,7 @@
     let state = loadState();
     let cart = [];
     let activeCat = 'all';
-    let salesShowAll = false;
+    let salesShowAll = true;
     let isSyncing = false;
 
     function parseNumClean_(v) {
@@ -1262,18 +1262,15 @@
         : `<div class="banner-ok">✓ ស្តុកវត្ថុធាតុដើមស្ថិតក្នុងកម្រិតធម្មតា</div>`;
 
       const dateInp = document.getElementById('salesDateFilter');
-      if (!salesShowAll && dateInp && !dateInp.value) {
-        dateInp.value = getLocalTodayStr_();
-      }
-      const fDate = salesShowAll ? '' : (dateInp?.value || getLocalTodayStr_());
+      const fDate = salesShowAll ? '' : (dateInp?.value || '');
       const q = (document.getElementById('salesSearchInput')?.value || '').trim().toLowerCase();
 
-      document.getElementById('salesHeadingTitle').textContent = salesShowAll
-        ? 'ប្រវត្តិលក់ទាំងអស់ (៛)'
-        : `ប្រវត្តិលក់ប្រចាំថ្ងៃ (${fDate} • ៛)`;
+      document.getElementById('salesHeadingTitle').textContent = fDate
+        ? `ប្រវត្តិលក់ប្រចាំថ្ងៃ (${fDate} • ៛)`
+        : `ប្រវត្តិលក់ទាំងអស់ (៛)`;
 
       const list = state.orders.filter(o => {
-        const matchDate = salesShowAll || getOrderDayStr_(o.created_at) === fDate;
+        const matchDate = !fDate || getOrderDayStr_(o.created_at) === fDate;
         const txt = getOrderItemsText_(o);
         const matchQ = !q || `${o.order_code || ''} ${txt} ${o.payment_method || ''}`.toLowerCase().includes(q);
         return matchDate && matchQ;
@@ -1297,7 +1294,7 @@
             <td><button type="button" class="chip" onclick="reprintOrder('${safeCode}')">🖨️ ព្រីន</button></td>
           </tr>
         `;
-      }).join('') : `<tr><td colspan="9" style="color:var(--muted);">មិនទាន់មានវិក្កយបត្រសម្រាប់ថ្ងៃ ${fDate} ទេ — អាចរើសថ្ងៃខែចាស់ៗនៅខាងលើ ឬចុច «បង្ហាញទាំងអស់»</td></tr>`;
+      }).join('') : `<tr><td colspan="9" style="color:var(--muted);">មិនទាន់មានទិន្នន័យសម្រាប់លក្ខខណ្ឌនេះទេ</td></tr>`;
     }
 
     function previewMenuImage() {
