@@ -1,4 +1,4 @@
-const STORAGE_KEY = 'sak_coffee_ai_state_khr_4000_v13';
+const STORAGE_KEY = 'sak_coffee_ai_state_khr_4000_v14';
 const SAVED_URL_KEY = 'sak_coffee_saved_api_url';
 const SAVED_RATE_KEY = 'sak_coffee_saved_rate';
 const DEFAULT_RATE = 4000;
@@ -142,6 +142,21 @@ let cart = [];
 let activeCat = 'all';
 let isSyncing = false;
 let salesShowAll = true;
+
+function parseNumClean_(val) {
+  if (val === '' || val === null || val === undefined) return 0;
+  const n = Number(String(val).replace(/[^0-9.-]/g, ''));
+  return isNaN(n) ? 0 : n;
+}
+
+function getOrderKhr_(o) {
+  const rate = Number(state.exchangeRate || DEFAULT_RATE);
+  const khr = parseNumClean_(o && o.total_khr);
+  if (khr > 0) return Math.round(khr);
+  const usd = parseNumClean_(o && (o.total_usd || o.total));
+  if (usd > 0) return Math.round(usd * rate);
+  return 0;
+}
 
 function getLocalTodayStr_() {
   const now = new Date();
@@ -475,9 +490,7 @@ async function pullServerBootstrap(showAlert) {
       const normalizedServer = d.orders.map(o => ({
         ...o,
         synced: true,
-        total_khr: o.total_khr !== undefined && o.total_khr !== '' && Number(o.total_khr) > 0
-          ? Math.round(Number(o.total_khr))
-          : Math.round(Number(o.total_usd || 0) * rate)
+        total_khr: getOrderKhr_(o)
       }));
       state.orders = mergeOrdersByCode_(normalizedServer, state.orders, state.offlineQueue);
     }
@@ -558,13 +571,13 @@ function addToCart(prodId) {
     name = customName.trim();
     const raw = prompt('បញ្ចូលតម្លៃជាលុយរៀល (៛)៖', '4000');
     if (raw === null) return;
-    const num = Number(String(raw).replace(/[^0-9.]/g, ''));
+    const num = parseNumClean_(raw);
     if (!num || num <= 0) return;
     priceKhr = num < 100 ? Math.round(num * rate) : Math.round(num);
   } else if (p.manual_input === 'price') {
     const raw = prompt(`បញ្ចូលតម្លៃ ${p.name} ជាលុយរៀល (៛)៖`, String(priceKhr));
     if (raw === null) return;
-    const num = Number(String(raw).replace(/[^0-9.]/g, ''));
+    const num = parseNumClean_(raw);
     if (!num || num <= 0) return;
     priceKhr = num < 100 ? Math.round(num * rate) : Math.round(num);
   }
@@ -693,15 +706,14 @@ function clearCart() { cart = []; renderCart(); }
 
 function printReceiptByOrder(o) {
   if (!o) return;
-  const rate = Number(state.exchangeRate || DEFAULT_RATE);
-  const totalKhr = o.total_khr ? Math.round(Number(o.total_khr)) : Math.round(Number(o.total_usd || 0) * rate);
-  const subKhr = o.subtotal_khr ? Math.round(Number(o.subtotal_khr)) : totalKhr;
-  const discKhr = o.discount_khr ? Math.round(Number(o.discount_khr)) : 0;
+  const totalKhr = getOrderKhr_(o);
+  const subKhr = parseNumClean_(o.subtotal_khr) > 0 ? Math.round(parseNumClean_(o.subtotal_khr)) : totalKhr;
+  const discKhr = Math.round(parseNumClean_(o.discount_khr));
   const dt = o.created_at ? new Date(o.created_at).toLocaleString('km-KH') : new Date().toLocaleString('km-KH');
 
   const linesHtml = Array.isArray(o.items) && o.items.length
     ? o.items.map(it => {
-        const lineKhr = Math.round(Number(it.unit_price_khr || 0)) * Number(it.qty || 1);
+        const lineKhr = Math.round(parseNumClean_(it.unit_price_khr)) * Number(it.qty || 1);
         const mod = [it.size, it.sugar_level].filter(Boolean).join(', ');
         return `<div style="display:flex;justify-content:space-between;margin:4px 0;">
           <span>${it.name}${mod ? ' (' + mod + ')' : ''} x${it.qty || 1}</span>
@@ -710,47 +722,29 @@ function printReceiptByOrder(o) {
       }).join('')
     : `<div style="margin:4px 0;">${getOrderItemsText_(o)}</div>`;
 
-  const win = window.open('', '_blank', 'width=360,height=600');
-  if (!win) {
-    alert('សូមអនុញ្ញាត Pop-up លើ Browser ដើម្បីបោះពុម្ពវិក្កយបត្រ!');
-    return;
-  }
+  const printEl = document.getElementById('printArea');
+  if (!printEl) return;
 
-  win.document.write(`
-    <!doctype html>
-    <html lang="km">
-    <head>
-      <meta charset="utf-8" />
-      <title>${o.order_code || 'Receipt'}</title>
-      <style>
-        body { font-family: system-ui, "Noto Sans Khmer", sans-serif; width: 280px; margin: 0 auto; padding: 12px; color: #111; font-size: 13px; }
-        h2 { margin: 0 0 4px; text-align: center; font-size: 18px; }
-        .sub { text-align: center; font-size: 11px; color: #555; margin-bottom: 10px; }
-        hr { border: none; border-top: 1px dashed #888; margin: 8px 0; }
-        .row { display: flex; justify-content: space-between; margin: 3px 0; }
-        .total { font-size: 16px; font-weight: 800; margin-top: 6px; }
-      </style>
-    </head>
-    <body>
-      <h2>ស័ក្តិ កាហ្វេ (Sak Coffee)</h2>
-      <div class="sub">ព្រែកលៀប ភ្នំពេញ | Tel: 098 97 92 06 / 099 97 92 06</div>
-      <hr />
-      <div class="row"><span>លេខវិក្កយបត្រ៖</span><strong>${o.order_code || '-'}</strong></div>
-      <div class="row"><span>កាលបរិច្ឆេទ៖</span><span>${dt}</span></div>
-      <div class="row"><span>ប្រភេទ៖</span><span>${o.order_type || 'Takeaway'} (${o.payment_method || 'Cash'})</span></div>
-      <hr />
+  printEl.innerHTML = `
+    <div style="font-family:system-ui,'Noto Sans Khmer',sans-serif;width:280px;margin:0 auto;padding:12px;color:#111;font-size:13px;">
+      <h2 style="margin:0 0 4px;text-align:center;font-size:18px;">ស័ក្តិ កាហ្វេ (Sak Coffee)</h2>
+      <div style="text-align:center;font-size:11px;color:#555;margin-bottom:10px;">ព្រែកលៀប ភ្នំពេញ | Tel: 098 97 92 06 / 099 97 92 06</div>
+      <hr style="border:none;border-top:1px dashed #888;margin:8px 0;" />
+      <div style="display:flex;justify-content:space-between;margin:3px 0;"><span>លេខវិក្កយបត្រ៖</span><strong>${o.order_code || '-'}</strong></div>
+      <div style="display:flex;justify-content:space-between;margin:3px 0;"><span>កាលបរិច្ឆេទ៖</span><span>${dt}</span></div>
+      <div style="display:flex;justify-content:space-between;margin:3px 0;"><span>ប្រភេទ៖</span><span>${o.order_type || 'Takeaway'} (${o.payment_method || 'Cash'})</span></div>
+      <hr style="border:none;border-top:1px dashed #888;margin:8px 0;" />
       ${linesHtml}
-      <hr />
-      <div class="row"><span>សរុបរង៖</span><span>${fmtMoney(subKhr)}</span></div>
-      ${discKhr > 0 ? `<div class="row"><span>បញ្ចុះតម្លៃ៖</span><span>-${fmtMoney(discKhr)}</span></div>` : ''}
-      <div class="row total"><span>សរុបត្រូវបង់៖</span><span>${fmtMoney(totalKhr)}</span></div>
-      <hr />
-      <div class="sub">សូមអរគុណ! សូមអញ្ជើញមកពិសាម្តងទៀត</div>
-      <script>window.onload = function(){ window.print(); window.close(); };<\/script>
-    </body>
-    </html>
-  `);
-  win.document.close();
+      <hr style="border:none;border-top:1px dashed #888;margin:8px 0;" />
+      <div style="display:flex;justify-content:space-between;margin:3px 0;"><span>សរុបរង៖</span><span>${fmtMoney(subKhr)}</span></div>
+      ${discKhr > 0 ? `<div style="display:flex;justify-content:space-between;margin:3px 0;"><span>បញ្ចុះតម្លៃ៖</span><span>-${fmtMoney(discKhr)}</span></div>` : ''}
+      <div style="display:flex;justify-content:space-between;font-size:16px;font-weight:800;margin-top:6px;"><span>សរុបត្រូវបង់៖</span><span>${fmtMoney(totalKhr)}</span></div>
+      <hr style="border:none;border-top:1px dashed #888;margin:8px 0;" />
+      <div style="text-align:center;font-size:11px;color:#555;">សូមអរគុណ! សូមអញ្ជើញមកពិសាម្តងទៀត</div>
+    </div>
+  `;
+
+  window.print();
 }
 
 function reprintOrder(orderCode) {
@@ -826,6 +820,7 @@ async function syncOfflineQueue(showFeedback) {
 }
 
 function getOrderItemsText_(o) {
+  if (!o) return '—';
   if (Array.isArray(o.items) && o.items.length) {
     const names = o.items.map(it => {
       const nm = String(it.name || it.product_name || it.title || '').trim();
@@ -854,30 +849,26 @@ function getOrderItemsText_(o) {
     } catch (e) {}
   }
 
-  return 'ទំនិញបញ្ចូលដោយដៃ';
+  return '—';
 }
 
 function renderOrdersTable() {
   const tbody = document.getElementById('ordersTbody');
   if (!tbody) return;
-  const rate = Number(state.exchangeRate || DEFAULT_RATE);
   const todayStr = getLocalTodayStr_();
   const todayList = state.orders.filter(o => getOrderDayStr_(o.created_at) === todayStr);
 
-  tbody.innerHTML = todayList.slice(0, 50).map(o => {
-    const khr = o.total_khr ? Number(o.total_khr) : Math.round(Number(o.total_usd || 0) * rate);
-    return `
-      <tr>
-        <td><strong>${o.order_code}</strong></td>
-        <td>${new Date(o.created_at).toLocaleTimeString()}</td>
-        <td>${getOrderItemsText_(o)}</td>
-        <td><strong>${fmtMoney(khr)}</strong></td>
-        <td>${o.payment_method}</td>
-        <td>${o.status || 'COMPLETED'}</td>
-        <td>${o.synced ? '✅' : '⏳'}</td>
-      </tr>
-    `;
-  }).join('') || '<tr><td colspan="7" style="color:var(--muted);">មិនទាន់មានវិក្កយបត្រថ្ងៃនេះទេ</td></tr>';
+  tbody.innerHTML = todayList.slice(0, 50).map(o => `
+    <tr>
+      <td><strong>${o.order_code}</strong></td>
+      <td>${new Date(o.created_at).toLocaleTimeString()}</td>
+      <td>${getOrderItemsText_(o)}</td>
+      <td><strong>${fmtMoney(getOrderKhr_(o))}</strong></td>
+      <td>${o.payment_method}</td>
+      <td>${o.status || 'COMPLETED'}</td>
+      <td>${o.synced ? '✅' : '⏳'}</td>
+    </tr>
+  `).join('') || '<tr><td colspan="7" style="color:var(--muted);">មិនទាន់មានវិក្កយបត្រថ្ងៃនេះទេ</td></tr>';
 }
 
 function clearTodaySalesSession() {
@@ -897,7 +888,6 @@ function renderSalesPage() {
   const dateInp = document.getElementById('salesDateFilter');
   const fDate = salesShowAll ? '' : (dateInp?.value || '');
   const q = (document.getElementById('salesSearchInput')?.value || '').trim().toLowerCase();
-  const rate = Number(state.exchangeRate || DEFAULT_RATE);
 
   if (heading) {
     heading.textContent = fDate
@@ -913,13 +903,13 @@ function renderSalesPage() {
     return matchDate && matchQ;
   });
 
-  const totalKhr = list.reduce((s, o) => s + (o.total_khr ? Math.round(Number(o.total_khr)) : Math.round(Number(o.total_usd || 0) * rate)), 0);
+  const totalKhr = list.reduce((s, o) => s + getOrderKhr_(o), 0);
   if (sumBar) {
     sumBar.textContent = `វិក្កយបត្រ៖ ${list.length} | ចំណូលសរុប៖ ${fmtMoney(totalKhr)}`;
   }
 
   tbody.innerHTML = list.length ? list.map(o => {
-    const khr = o.total_khr ? Math.round(Number(o.total_khr)) : Math.round(Number(o.total_usd || 0) * rate);
+    const khr = getOrderKhr_(o);
     const dt = o.created_at ? new Date(o.created_at).toLocaleString('km-KH') : '-';
     const safeCode = String(o.order_code || '').replace(/'/g, "\\'");
     const itemsText = getOrderItemsText_(o);
@@ -1059,7 +1049,7 @@ function renderDashboard() {
   const expenses = fDate ? state.expenses.filter(e => getOrderDayStr_(e.created_at) === fDate) : state.expenses;
   const rate = Number(state.exchangeRate || DEFAULT_RATE);
 
-  const revKhr = orders.reduce((s, o) => s + (o.total_khr ? Number(o.total_khr) : Math.round(Number(o.total_usd || 0) * rate)), 0);
+  const revKhr = orders.reduce((s, o) => s + getOrderKhr_(o), 0);
   const cogsKhr = orders.reduce((s, o) => s + (o.items || []).reduce((is, i) => is + (i.unit_cost_khr ? Number(i.unit_cost_khr) : Math.round(Number(i.unit_cost || 0) * rate)) * Number(i.qty || 1), 0), 0);
   const opExKhr = expenses.reduce((s, e) => s + (e.amount_khr ? Number(e.amount_khr) : Math.round(Number(e.amount_usd || 0) * rate)), 0);
   const grossKhr = revKhr - cogsKhr;
@@ -1284,9 +1274,8 @@ async function adjustStockLocal(id, delta) {
 
 function buildLocalAiFallback_(question) {
   const q = String(question || '').toLowerCase();
-  const rate = Number(state.exchangeRate || DEFAULT_RATE);
-  const revKhr = state.orders.reduce((s, o) => s + (o.total_khr ? Math.round(Number(o.total_khr)) : Math.round(Number(o.total_usd || 0) * rate)), 0);
-  const expKhr = state.expenses.reduce((s, e) => s + (e.amount_khr ? Math.round(Number(e.amount_khr)) : Math.round(Number(e.amount_usd || 0) * rate)), 0);
+  const revKhr = state.orders.reduce((s, o) => s + getOrderKhr_(o), 0);
+  const expKhr = state.expenses.reduce((s, e) => s + Number(e.amount_khr || 0), 0);
   const netKhr = revKhr - expKhr;
 
   if (q.includes('លក់ដាច់') || q.includes('top') || q.includes('best')) {
@@ -1294,7 +1283,7 @@ function buildLocalAiFallback_(question) {
     state.orders.forEach(o => {
       getOrderItemsText_(o).split(',').forEach(part => {
         const clean = part.trim();
-        if (!clean) return;
+        if (!clean || clean === '—') return;
         const m = clean.match(/^(.*?)\s*x(\d+)$/i);
         const itemName = m ? m[1].trim() : clean;
         const qty = m ? Number(m[2]) : 1;
@@ -1399,11 +1388,9 @@ function saveConfig() {
 }
 
 function exportOrdersCsv() {
-  const rate = Number(state.exchangeRate || DEFAULT_RATE);
   const rows = [['Code', 'Date', 'Items', 'Total KHR', 'Payment', 'Status', 'Synced']];
   state.orders.forEach(o => {
-    const khr = o.total_khr ? Number(o.total_khr) : Math.round(Number(o.total_usd || 0) * rate);
-    rows.push([o.order_code, o.created_at, getOrderItemsText_(o), khr, o.payment_method, o.status, o.synced]);
+    rows.push([o.order_code, o.created_at, getOrderItemsText_(o), getOrderKhr_(o), o.payment_method, o.status, o.synced]);
   });
   const blob = new Blob([rows.map(r => r.map(x => `"${String(x ?? '').replace(/"/g, '""')}"`).join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
   const a = document.createElement('a');
