@@ -246,7 +246,6 @@
   </header>
 
   <main>
-    <!-- ផ្ទាំងលក់ -->
     <section id="view-pos" class="view active">
       <div class="pos-layout">
         <div>
@@ -326,7 +325,6 @@
       </div>
     </section>
 
-    <!-- ផ្ទាំងប្រវត្តិលក់ -->
     <section id="view-sales" class="view">
       <div id="salesStockAlert"></div>
       <div class="card">
@@ -366,7 +364,6 @@
       </div>
     </section>
 
-    <!-- ផ្ទាំងគ្រប់គ្រងម៉ឺនុយ -->
     <section id="view-menu" class="view">
       <div class="grid-2">
         <div class="card">
@@ -414,7 +411,6 @@
       </div>
     </section>
 
-    <!-- ផ្ទាំងរបាយការណ៍ប្រចាំថ្ងៃ ប្រចាំខែ ឆ្នាំ -->
     <section id="view-reports" class="view">
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
@@ -451,7 +447,6 @@
       </div>
     </section>
 
-    <!-- ផ្ទាំងហិរញ្ញវត្ថុម្ចាស់ -->
     <section id="view-dashboard" class="view">
       <div id="alertBanner"></div>
       <div class="kpi-grid" id="kpiGrid"></div>
@@ -469,7 +464,6 @@
       </div>
     </section>
 
-    <!-- ផ្ទាំងស្តុក និងរូបមន្ត -->
     <section id="view-inventory" class="view">
       <div class="grid-2">
         <div class="card">
@@ -537,7 +531,6 @@
       </div>
     </section>
 
-    <!-- ផ្ទាំងជំនួយការ AI -->
     <section id="view-ai" class="view">
       <div class="card">
         <strong>🤖 ជំនួយការ AI — ស័ក្តិ កាហ្វេ (៛)</strong>
@@ -556,7 +549,6 @@
       </div>
     </section>
 
-    <!-- ផ្ទាំងកំណត់ប្រព័ន្ធ -->
     <section id="view-settings" class="view">
       <div class="card">
         <strong>កំណត់ប្រព័ន្ធ និងការតភ្ជាប់</strong>
@@ -597,8 +589,9 @@
   <div id="printArea"></div>
 
   <script>
-    const STORAGE_KEY = 'sak_coffee_pos_state_km_v7';
+    const STORAGE_KEY = 'sak_coffee_pos_state_km_v8';
     const LEGACY_KEYS = [
+      'sak_coffee_pos_state_km_v7',
       'sak_coffee_pos_state_km_v6',
       'sak_coffee_pos_state_km_v5',
       'sak_coffee_pos_state_km_v4',
@@ -747,6 +740,18 @@
       return s.startsWith('{') || s.startsWith('[');
     }
 
+    function parseItemsSafe_(raw) {
+      if (Array.isArray(raw)) return raw;
+      const s = String(raw || '').trim();
+      if (!s.startsWith('[')) return [];
+      try {
+        const parsed = JSON.parse(s);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
     function getOrderDayStr_(isoOrStr) {
       if (!isoOrStr) return '';
       const s = String(isoOrStr).trim();
@@ -770,26 +775,37 @@
     function normalizeOrderRow_(raw) {
       if (!raw || typeof raw !== 'object') return null;
       const o = { ...raw };
-      // ជួសជុលជួរដែលបោះ JSON String ចូលទៅក្នុង created_at ឬ items_summary
-      if (isJsonLike_(o.created_at) && !o.items_json) {
-        o.items_json = String(o.created_at).trim();
-        o.created_at = '';
+
+      let parsedItems = parseItemsSafe_(o.items);
+      if (!parsedItems.length) {
+        for (const k of Object.keys(o)) {
+          const candidate = parseItemsSafe_(o[k]);
+          if (candidate.length && candidate[0] && (candidate[0].name || candidate[0].product_id)) {
+            parsedItems = candidate;
+            if (k === 'created_at') o.created_at = '';
+            if (k === 'items_summary') o.items_summary = '';
+            break;
+          }
+        }
       }
-      if (isJsonLike_(o.items_summary) && !o.items_json) {
-        o.items_json = String(o.items_summary).trim();
-        o.items_summary = '';
+      if (parsedItems.length) {
+        o.items = parsedItems;
+        o.items_summary = parsedItems.map(it => {
+          const nm = String(it.name || it.product_name || '').trim();
+          const mod = [it.size, it.sugar_level].filter(Boolean).join(', ');
+          return `${nm}${mod ? ' (' + mod + ')' : ''} x${it.qty || 1}`;
+        }).join(', ');
       }
+
       const code = String(o.order_code || o.id || '').trim();
       if (!code || code === '-') return null;
       o.order_code = code;
-      if (!o.created_at) {
+
+      if (!o.created_at || isJsonLike_(o.created_at)) {
         const m = code.match(/^SC-(\d{2})(\d{2})(\d{2})-/);
-        if (m) {
-          o.created_at = `20${m[1]}-${m[2]}-${m[3]}T12:00:00.000Z`;
-        } else {
-          o.created_at = new Date().toISOString();
-        }
+        o.created_at = m ? `20${m[1]}-${m[2]}-${m[3]}T12:00:00.000Z` : new Date().toISOString();
       }
+
       if (!o.order_type || isJsonLike_(o.order_type) || String(o.order_type).includes(':')) {
         o.order_type = 'Takeaway';
       }
@@ -829,7 +845,6 @@
         if (!Array.isArray(loaded.ingredients)) loaded.ingredients = [];
         if (!Array.isArray(loaded.recipes)) loaded.recipes = [];
         if (!Array.isArray(loaded.expenses)) loaded.expenses = [];
-        // បើមិនទាន់មាន PIN verified session ឱ្យចាប់ផ្តើមជា CASHIER ដើម្បីកុំឱ្យចូលផ្ទាំងម្ចាស់អូតូដោយគ្មាន PIN
         loaded.role = 'CASHIER';
         loaded.token = '';
         loaded.orders = mergeOrdersByCode_(loaded.orders || [], legacyOrders, loaded.offlineQueue || []);
@@ -1210,8 +1225,9 @@
 
     function getOrderItemsText_(o) {
       if (!o) return '—';
-      if (Array.isArray(o.items) && o.items.length) {
-        const names = o.items.map(it => {
+      const arr = Array.isArray(o.items) && o.items.length ? o.items : parseItemsSafe_(o.items_json || o.items_summary || o.created_at);
+      if (arr.length) {
+        const names = arr.map(it => {
           const nm = String(it.name || it.product_name || '').trim();
           if (!nm) return '';
           const mod = [it.size, it.sugar_level].filter(Boolean).join(', ');
@@ -1221,19 +1237,6 @@
       }
       const sum = String(o.items_summary || o.item_name || o.product_name || '').trim();
       if (sum && !isJsonLike_(sum)) return sum;
-      const rawJson = String(o.items_json || sum || '').trim();
-      if (isJsonLike_(rawJson)) {
-        try {
-          const arr = JSON.parse(rawJson);
-          if (Array.isArray(arr) && arr.length) {
-            return arr.map(it => {
-              const nm = String(it.name || it.product_name || '').trim();
-              const mod = [it.size, it.sugar_level].filter(Boolean).join(', ');
-              return `${nm}${mod ? ' (' + mod + ')' : ''} x${it.qty || 1}`;
-            }).filter(Boolean).join(', ') || '—';
-          }
-        } catch (e) {}
-      }
       return '—';
     }
 
