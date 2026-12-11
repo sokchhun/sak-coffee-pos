@@ -424,6 +424,7 @@
             <input type="date" id="reportDateInput" onchange="renderReportsView()" />
             <input type="month" id="reportMonthInput" style="display:none;" onchange="renderReportsView()" />
             <select id="reportYearInput" style="display:none;" onchange="renderReportsView()"></select>
+            <button type="button" class="btn-gold" onclick="triggerTelegramReport()">ផ្ញើរបាយការណ៍ Telegram</button>
           </div>
         </div>
 
@@ -541,6 +542,7 @@
           <button type="button" class="chip" onclick="askAiPreset('ថ្ងៃម្សិលមិញ')">ថ្ងៃម្សិលមិញ</button>
           <button type="button" class="chip" onclick="askAiPreset('លក់ដាច់អ្វីខ្លះ')">លក់ដាច់អ្វីខ្លះ</button>
           <button type="button" class="chip" onclick="askAiPreset('បានចំណេញអ្វីខ្លះ')">បានចំណេញអ្វីខ្លះ</button>
+          <button type="button" class="chip" onclick="triggerTelegramReport()">ផ្ញើរបាយការណ៍ Telegram</button>
         </div>
         <form onsubmit="submitAiPrompt(event)" class="row-flex" style="margin-top:10px;">
           <input id="aiPromptInput" class="grow" placeholder="សួរថា៖ លក់ថ្ងៃនេះ, ថ្ងៃម្សិលមិញ, លក់ដាច់អ្វីខ្លះ, បានចំណេញអ្វីខ្លះ..." />
@@ -591,7 +593,7 @@
   <div id="printArea"></div>
 
   <script>
-    const STORAGE_KEY = 'sak_coffee_pos_state_km_v4';
+    const STORAGE_KEY = 'sak_coffee_pos_state_km_v5';
     const SAVED_URL_KEY = 'sak_coffee_saved_api_url';
     const SAVED_RATE_KEY = 'sak_coffee_saved_rate';
     const DEFAULT_RATE = 4000;
@@ -1661,6 +1663,98 @@
         }
       });
       return Object.entries(counts).sort((a, b) => b[1] - a[1]);
+    }
+
+    function buildTelegramDailyReportText_(targetDay) {
+      const dayStr = targetDay || getLocalTodayStr_();
+      const rate = Number(state.exchangeRate || DEFAULT_RATE);
+      const dayOrders = (state.orders || []).filter(o => getOrderDayStr_(o.created_at) === dayStr);
+
+      let totalKhr = 0;
+      let totalDiscountKhr = 0;
+      let totalCostKhr = 0;
+      const soldMap = {};
+
+      dayOrders.forEach(o => {
+        totalKhr += getOrderKhr_(o);
+        totalDiscountKhr += Math.round(parseNumClean_(o.discount_khr) || (parseNumClean_(o.discount) * rate));
+        totalCostKhr += calcOrderCostKhr_(o);
+
+        if (Array.isArray(o.items) && o.items.length) {
+          o.items.forEach(it => {
+            const nm = String(it.name || '').trim();
+            if (!nm) return;
+            soldMap[nm] = (soldMap[nm] || 0) + Number(it.qty || 1);
+          });
+        } else {
+          const txt = getOrderItemsText_(o);
+          if (txt && txt !== '—') {
+            txt.split(',').forEach(part => {
+              const clean = part.trim();
+              if (!clean) return;
+              const m = clean.match(/^(.*?)\s*x(\d+)$/i);
+              const nm = m ? m[1].trim() : clean;
+              const q = m ? Number(m[2]) : 1;
+              soldMap[nm] = (soldMap[nm] || 0) + q;
+            });
+          }
+        }
+      });
+
+      const usdVal = (totalKhr / rate).toFixed(2);
+      const discUsdVal = (totalDiscountKhr / rate).toFixed(2);
+      const profitKhr = Math.max(0, totalKhr - totalCostKhr);
+      const profitUsdVal = (profitKhr / rate).toFixed(2);
+
+      const itemsList = Object.keys(soldMap).length
+        ? Object.keys(soldMap).map(nm => `- ${nm} x${soldMap[nm]}`).join('\n')
+        : '- មិនទាន់មានការលក់ទេ';
+
+      return [
+        '☕ របាយការណ៍លក់ប្រចាំថ្ងៃ — ស័ក្តិ កាហ្វេ (Sak Coffee)',
+        `📅 ${dayStr}`,
+        `🧾 វិក្កយបត្រ៖ ${dayOrders.length}`,
+        `💵 ចំណូល៖ $${usdVal} (${totalKhr.toLocaleString('en-US')} ៛)`,
+        `🏷️ បញ្ចុះតម្លៃ៖ $${discUsdVal}`,
+        `📈 ចំណេញប៉ាន់ស្មាន៖ $${profitUsdVal}`,
+        '',
+        '🥤 មុខទំនិញលក់បាន៖',
+        itemsList
+      ].join('\n');
+    }
+
+    async function triggerTelegramReport() {
+      const dayStr = document.getElementById('reportDateInput')?.value || getLocalTodayStr_();
+      const reportText = buildTelegramDailyReportText_(dayStr);
+
+      if (navigator.onLine && state.apiUrl) {
+        try {
+          const res = await fetch(String(state.apiUrl).trim(), {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'send_telegram_report',
+              token: state.token || '',
+              date: dayStr,
+              exchange_rate: Number(state.exchangeRate || DEFAULT_RATE),
+              orders: state.orders || []
+            })
+          });
+          const json = JSON.parse(await res.text());
+          if (json.ok) {
+            alert('✅ បានផ្ញើរបាយការណ៍ទៅ Telegram រួចរាល់!');
+            return;
+          }
+          throw new Error(json.error || 'បញ្ជូនទៅ Telegram បរាជ័យ');
+        } catch (e) {
+          alert('⚠️ ផ្ញើផ្ទាល់តាម Server មិនបាន៖ ' + e.message + '\n\nរបាយការណ៍ត្រូវបានចម្លងទុក។');
+        }
+      }
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(reportText).catch(() => {});
+      }
+      alert('📋 របាយការណ៍រួចរាល់៖\n\n' + reportText);
     }
 
     function runAiQuestion(rawQ) {
