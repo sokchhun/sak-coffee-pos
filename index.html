@@ -152,6 +152,11 @@
       padding: 10px 12px; border-radius: 10px; font-weight: 700; font-size: 13px;
     }
 
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+    .kpi .label { font-size: 12px; color: var(--muted); }
+    .kpi .val { font-size: 20px; font-weight: 800; margin-top: 4px; }
+
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: left; }
     th { color: var(--muted); font-size: 12px; }
@@ -185,12 +190,14 @@
         <span class="dot" id="netDot"></span>
         <span id="netStatusText">Online</span>
         <span id="queueBadge">• Queue: 0</span>
+        <span id="roleBadge" style="margin-left:4px;font-weight:700;">• ម្ចាស់ (OWNER)</span>
       </div>
     </div>
 
     <div class="nav-group">
-      <button id="tab-pos" class="active-tab" onclick="switchTab('pos', this)">POS</button>
+      <button id="tab-pos" class="active-tab" onclick="switchTab('pos', this)">POS (លក់ទំនិញ)</button>
       <button id="tab-sales" onclick="switchTab('sales', this)">ប្រវត្តិលក់</button>
+      <button id="tab-owner" onclick="switchTab('owner', this)">ផ្ទាំងម្ចាស់ (ចំណូល/ចំណាយ)</button>
       <button id="tab-settings" onclick="switchTab('settings', this)">Settings</button>
     </div>
 
@@ -306,9 +313,38 @@
       </div>
     </section>
 
+    <section id="view-owner" class="view">
+      <div class="kpi-grid" id="ownerKpiGrid"></div>
+
+      <div class="card">
+        <div class="row-flex" style="justify-content:space-between;">
+          <strong>កត់ត្រាចំណាយប្រចាំថ្ងៃ (៛) — ផ្ទាំងម្ចាស់</strong>
+          <input type="date" id="ownerFilterDate" onchange="renderOwnerView()" />
+        </div>
+        <form onsubmit="submitOwnerExpense(event)" class="row-flex" style="margin-top:10px;">
+          <input id="ownerExpCat" placeholder="ប្រភេទ (ឧ. ទឹកកក, កែវ, ថ្លៃភ្លើង)" required />
+          <input id="ownerExpDesc" placeholder="បរិយាយ" class="grow" />
+          <input id="ownerExpAmt" type="number" step="100" placeholder="ចំនួនទឹកប្រាក់ (រៀល ៛)" required />
+          <button type="submit" class="primary" style="flex:0 0 auto;">កត់ត្រាចំណាយ</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <strong>បញ្ជីចំណាយដែលបានកត់ត្រា (៛)</strong>
+        <div style="overflow:auto;margin-top:8px;">
+          <table>
+            <thead>
+              <tr><th>កាលបរិច្ឆេទ</th><th>ប្រភេទ</th><th>បរិយាយ</th><th>ចំនួនទឹកប្រាក់ (៛)</th></tr>
+            </thead>
+            <tbody id="ownerExpTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
     <section id="view-settings" class="view">
       <div class="card">
-        <strong>Backend & System Settings</strong>
+        <strong>Backend & System Settings (ម្ចាស់ / OWNER)</strong>
         <div style="margin-top:10px;display:flex;flex-direction:column;gap:8px;max-width:640px;">
           <label>Google Apps Script Web App URL (/exec)</label>
           <input id="cfgApiUrl" placeholder="https://script.google.com/macros/s/.../exec" />
@@ -466,6 +502,7 @@
         loaded.apiUrl = loaded.apiUrl || savedUrl;
         loaded.exchangeRate = savedRate || DEFAULT_RATE;
         loaded.products = CATALOG_42;
+        if (!Array.isArray(loaded.expenses)) loaded.expenses = [];
         return loaded;
       }
       return {
@@ -476,7 +513,8 @@
         exchangeRate: savedRate,
         orderType: 'Takeaway',
         orders: [],
-        offlineQueue: []
+        offlineQueue: [],
+        expenses: []
       };
     }
 
@@ -491,12 +529,26 @@
       return Math.round(Number(khr || 0)).toLocaleString('en-US') + ' ៛';
     }
 
+    function applyRoleLayout() {
+      const isCashier = String(state.role || 'OWNER').toUpperCase() === 'CASHIER';
+      document.getElementById('tab-owner').style.display = isCashier ? 'none' : '';
+      document.getElementById('tab-settings').style.display = isCashier ? 'none' : '';
+      document.getElementById('roleBadge').textContent = isCashier ? '• អ្នកលក់ (CASHIER)' : '• ម្ចាស់ (OWNER)';
+      document.getElementById('btnAuth').textContent = isCashier ? 'អ្នកលក់ (CASHIER)' : 'ម្ចាស់ (OWNER)';
+
+      const activeView = document.querySelector('.view.active');
+      const activeId = activeView ? activeView.id : 'view-pos';
+      if (isCashier && (activeId === 'view-owner' || activeId === 'view-settings')) {
+        switchTab('pos', document.getElementById('tab-pos'));
+      }
+    }
+
     function updateNetworkUi() {
       const online = navigator.onLine;
       document.getElementById('netDot').className = online ? 'dot' : 'dot offline';
       document.getElementById('netStatusText').textContent = online ? 'Online' : 'Offline';
       document.getElementById('queueBadge').textContent = `• Queue: ${(state.offlineQueue || []).length}`;
-      document.getElementById('btnAuth').textContent = state.role === 'CASHIER' ? 'អ្នកលក់ (CASHIER)' : 'ម្ចាស់ (OWNER)';
+      applyRoleLayout();
     }
 
     function toggleTheme() {
@@ -880,6 +932,46 @@
       }).join('') : '<tr><td colspan="9" style="color:var(--muted);">មិនទាន់មានទិន្នន័យទេ — សូមចុច Server Login</td></tr>';
     }
 
+    function submitOwnerExpense(e) {
+      e.preventDefault();
+      const amtKhr = Math.round(parseNumClean_(document.getElementById('ownerExpAmt').value));
+      if (!amtKhr || amtKhr <= 0) return;
+      state.expenses.unshift({
+        id: 'EXP-' + Date.now(),
+        category: document.getElementById('ownerExpCat').value.trim(),
+        description: document.getElementById('ownerExpDesc').value.trim(),
+        amount_khr: amtKhr,
+        created_at: new Date().toISOString()
+      });
+      saveLocal();
+      e.target.reset();
+      renderOwnerView();
+    }
+
+    function renderOwnerView() {
+      const fDate = document.getElementById('ownerFilterDate')?.value || '';
+      const orders = fDate ? state.orders.filter(o => getOrderDayStr_(o.created_at) === fDate) : state.orders;
+      const expenses = fDate ? state.expenses.filter(x => getOrderDayStr_(x.created_at) === fDate) : state.expenses;
+      const revKhr = orders.reduce((s, o) => s + getOrderKhr_(o), 0);
+      const expKhr = expenses.reduce((s, x) => s + Math.round(parseNumClean_(x.amount_khr)), 0);
+      const netKhr = revKhr - expKhr;
+
+      document.getElementById('ownerKpiGrid').innerHTML = [
+        ['ចំណូលសរុប (ម្ចាស់)', fmtMoney(revKhr)],
+        ['ចំណាយសរុប (ម្ចាស់)', fmtMoney(expKhr)],
+        ['ចំណូលសុទ្ធ', fmtMoney(netKhr)]
+      ].map(([l, v]) => `<div class="kpi"><div class="label">${l}</div><div class="val">${v}</div></div>`).join('');
+
+      document.getElementById('ownerExpTbody').innerHTML = expenses.length ? expenses.map(x => `
+        <tr>
+          <td>${x.created_at ? new Date(x.created_at).toLocaleString('km-KH') : '-'}</td>
+          <td>${x.category}</td>
+          <td>${x.description || '—'}</td>
+          <td><strong>${fmtMoney(x.amount_khr)}</strong></td>
+        </tr>
+      `).join('') : '<tr><td colspan="4" style="color:var(--muted);">មិនទាន់មានកំណត់ត្រាចំណាយទេ</td></tr>';
+    }
+
     function saveConfig() {
       state.apiUrl = document.getElementById('cfgApiUrl').value.trim() || DEFAULT_API_URL;
       state.exchangeRate = Number(document.getElementById('cfgRate').value || DEFAULT_RATE);
@@ -908,6 +1000,7 @@
       renderCart();
       renderOrdersTable();
       renderSalesPage();
+      renderOwnerView();
     }
 
     setSalesTodayDefault();
