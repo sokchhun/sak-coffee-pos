@@ -1,4 +1,4 @@
-const STORAGE_KEY = 'sak_coffee_ai_state_khr_4000_v12';
+const STORAGE_KEY = 'sak_coffee_ai_state_khr_4000_v13';
 const SAVED_URL_KEY = 'sak_coffee_saved_api_url';
 const SAVED_RATE_KEY = 'sak_coffee_saved_rate';
 const DEFAULT_RATE = 4000;
@@ -141,7 +141,7 @@ let state = loadState();
 let cart = [];
 let activeCat = 'all';
 let isSyncing = false;
-let salesShowAll = false;
+let salesShowAll = true;
 
 function getLocalTodayStr_() {
   const now = new Date();
@@ -167,7 +167,7 @@ function getOrderDayStr_(isoOrStr) {
 
 function setSalesTodayDefault() {
   const inp = document.getElementById('salesDateFilter');
-  if (inp) inp.value = getLocalTodayStr_();
+  if (inp) inp.value = '';
 }
 
 function loadState() {
@@ -339,12 +339,6 @@ function switchTab(tab, btn) {
   document.getElementById('view-' + tab)?.classList.add('active');
   document.querySelectorAll('.nav-group button').forEach(b => b.classList.remove('active-tab'));
   if (btn) btn.classList.add('active-tab');
-  if (tab === 'sales') {
-    const dateInp = document.getElementById('salesDateFilter');
-    if (dateInp && !dateInp.value && !salesShowAll) {
-      dateInp.value = getLocalTodayStr_();
-    }
-  }
   if ((tab === 'sales' || tab === 'dashboard') && navigator.onLine && state.token) {
     pullServerBootstrap(false);
   }
@@ -895,10 +889,7 @@ function renderSalesPage() {
   if (!tbody) return;
 
   const dateInp = document.getElementById('salesDateFilter');
-  if (dateInp && !dateInp.value && !salesShowAll) {
-    dateInp.value = getLocalTodayStr_();
-  }
-  const fDate = dateInp?.value || '';
+  const fDate = salesShowAll ? '' : (dateInp?.value || '');
   const q = (document.getElementById('salesSearchInput')?.value || '').trim().toLowerCase();
   const rate = Number(state.exchangeRate || DEFAULT_RATE);
 
@@ -939,7 +930,7 @@ function renderSalesPage() {
         <td><button type="button" class="chip" onclick="reprintOrder('${safeCode}')">🖨️ Reprint</button></td>
       </tr>
     `;
-  }).join('') : '<tr><td colspan="9" style="color:var(--muted);">មិនទាន់មានទិន្នន័យប្រវត្តិលក់សម្រាប់ថ្ងៃនេះទេ</td></tr>';
+  }).join('') : '<tr><td colspan="9" style="color:var(--muted);">មិនទាន់មានទិន្នន័យប្រវត្តិលក់ទេ — សូមចុច Server Login ដើម្បីទាញទិន្នន័យពី Sheet</td></tr>';
 }
 
 function renderMenuManager() {
