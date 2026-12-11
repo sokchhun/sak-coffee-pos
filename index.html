@@ -180,8 +180,19 @@
 
     #printArea { display: none; }
     @media print {
+      @page { margin: 4mm; }
+      html, body { background: #fff !important; color: #111 !important; margin: 0 !important; padding: 0 !important; }
       body > *:not(#printArea) { display: none !important; }
-      #printArea { display: block !important; width: 280px; margin: 0 auto; font-size: 12px; }
+      #printArea {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        max-width: 280px !important;
+        margin: 0 auto !important;
+        padding: 8px !important;
+        color: #111 !important;
+        background: #fff !important;
+      }
     }
   </style>
 </head>
@@ -201,6 +212,7 @@
       <button id="tab-pos" class="active-tab" onclick="switchTab('pos', this)">POS (លក់ទំនិញ)</button>
       <button id="tab-sales" onclick="switchTab('sales', this)">ប្រវត្តិលក់</button>
       <button id="tab-owner" onclick="switchTab('owner', this)">ផ្ទាំងម្ចាស់ (ចំណូល/ចំណាយ)</button>
+      <button id="tab-stock" onclick="switchTab('stock', this)">ស្តុក (Stock)</button>
       <button id="tab-settings" onclick="switchTab('settings', this)">Settings</button>
     </div>
 
@@ -347,6 +359,60 @@
       </div>
     </section>
 
+    <section id="view-stock" class="view">
+      <div class="grid-2">
+        <div class="card">
+          <strong>គ្រប់គ្រងស្តុកវត្ថុធាតុដើម (Stock)</strong>
+          <form id="stockForm" onsubmit="submitStockItem(event)" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
+            <input type="hidden" id="stockEditId" />
+            <input id="stockName" placeholder="ឈ្មោះវត្ថុធាតុដើម (ឧ. គ្រាប់កាហ្វេ, ទឹកដោះគោខាប់, ទឹកកក)" required />
+            <div class="row-flex">
+              <input id="stockQty" type="number" step="any" placeholder="ចំនួនស្តុកបច្ចុប្បន្ន" required style="flex:1;" />
+              <select id="stockUnit" style="width:120px;">
+                <option value="g">ក្រាម (g)</option>
+                <option value="ml">មីលីលីត្រ (ml)</option>
+                <option value="pcs">កំប៉ុង / គ្រាប់ (pcs)</option>
+                <option value="pack">កញ្ចប់ (pack)</option>
+              </select>
+            </div>
+            <input id="stockMin" type="number" step="any" placeholder="កម្រិតអប្បបរមាជូនដំណឹង (Min)" required />
+            <div class="row-flex">
+              <button type="submit" class="primary">រក្សាទុកស្តុក</button>
+              <button type="button" class="secondary" onclick="resetStockForm()">សម្អាត</button>
+            </div>
+          </form>
+
+          <div style="overflow:auto;margin-top:12px;">
+            <table>
+              <thead>
+                <tr><th>ឈ្មោះ</th><th>ស្តុក</th><th>ឯកតា</th><th>Min</th><th>កែសម្រួល</th></tr>
+              </thead>
+              <tbody id="stockTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <strong>រូបមន្តកាត់ស្តុកតាមមុខទំនិញ (Recipe Auto-Deduct)</strong>
+          <form id="recipeForm" onsubmit="submitRecipeItem(event)" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
+            <select id="rcpProdId" required></select>
+            <select id="rcpStockId" required></select>
+            <input id="rcpQty" type="number" step="any" placeholder="បរិមាណត្រូវកាត់ក្នុង ១ មុខ (ឧ. 18)" required />
+            <button type="submit" class="primary">រក្សាទុករូបមន្ត</button>
+          </form>
+
+          <div style="overflow:auto;margin-top:12px;">
+            <table>
+              <thead>
+                <tr><th>មុខទំនិញ</th><th>វត្ថុធាតុដើម</th><th>កាត់/១</th><th>លុប</th></tr>
+              </thead>
+              <tbody id="recipeTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="view-settings" class="view">
       <div class="card">
         <strong>Backend & System Settings (ម្ចាស់ / OWNER)</strong>
@@ -447,15 +513,48 @@
       { id: 42, category_id: 7, name: 'អាហារសម្រន់ (បញ្ចូលឈ្មោះ និងតំលៃដោយដៃ)', price_khr: 4000, has_sweet_ice: false, manual_input: 'name_and_price', is_available: true }
     ];
 
-    const MENU_IMAGES = {
-      1: 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=320&q=80',
-      2: 'https://images.unsplash.com/photo-1517701604599-bb29b565090c?auto=format&fit=crop&w=320&q=80',
-      3: 'https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=320&q=80',
-      4: 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=320&q=80',
-      5: 'https://images.unsplash.com/photo-1558857563-b371033873b8?auto=format&fit=crop&w=320&q=80',
-      6: 'https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=320&q=80',
-      7: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=320&q=80'
+    // រូបភាពតាមឈ្មោះភេសជ្ជៈ/ទំនិញ
+    const ITEM_PHOTO_MAP = {
+      hotEspresso: 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=320&q=80',
+      hotCocoa: 'https://images.unsplash.com/photo-1542990253-0d0f5be5f0ed?auto=format&fit=crop&w=320&q=80',
+      hotMatcha: 'https://images.unsplash.com/photo-1515823064-d6e0c04616a7?auto=format&fit=crop&w=320&q=80',
+      icedCoffee: 'https://images.unsplash.com/photo-1517701604599-bb29b565090c?auto=format&fit=crop&w=320&q=80',
+      icedLatte: 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=320&q=80',
+      icedMatcha: 'https://images.unsplash.com/photo-1536256263959-770b48d82b0a?auto=format&fit=crop&w=320&q=80',
+      lemonTea: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=320&q=80',
+      frappe: 'https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=320&q=80',
+      soda: 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=320&q=80',
+      bubble: 'https://images.unsplash.com/photo-1558857563-b371033873b8?auto=format&fit=crop&w=320&q=80',
+      can: 'https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=320&q=80',
+      snack: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=320&q=80'
     };
+
+    function getItemImage(p) {
+      const name = String((p && p.name) || '').toLowerCase();
+      const cat = Number((p && p.category_id) || 0);
+
+      if (name.includes('lemon') || name.includes('ក្រូចឆ្មា')) return ITEM_PHOTO_MAP.lemonTea;
+      if (name.includes('matcha') || name.includes('green tea') || name.includes('grean tea') || name.includes('តែបៃតង')) {
+        if (cat === 3) return ITEM_PHOTO_MAP.frappe;
+        if (cat === 5) return ITEM_PHOTO_MAP.bubble;
+        return cat === 1 ? ITEM_PHOTO_MAP.hotMatcha : ITEM_PHOTO_MAP.icedMatcha;
+      }
+      if (name.includes('chocolate') || name.includes('mocha') || name.includes('សូកូឡា') || name.includes('ម៉ូកា')) {
+        if (cat === 3) return ITEM_PHOTO_MAP.frappe;
+        if (cat === 5) return ITEM_PHOTO_MAP.bubble;
+        return cat === 1 ? ITEM_PHOTO_MAP.hotCocoa : ITEM_PHOTO_MAP.icedLatte;
+      }
+      if (cat === 3 || name.includes('frappe') || name.includes('ក្រឡុក')) return ITEM_PHOTO_MAP.frappe;
+      if (cat === 4 || name.includes('soda') || name.includes('សូដា')) return ITEM_PHOTO_MAP.soda;
+      if (cat === 5 || name.includes('bubble') || name.includes('តែគុជ')) return ITEM_PHOTO_MAP.bubble;
+      if (cat === 6 || name.includes('sting') || name.includes('sprite') || name.includes('cola') || name.includes('carabao') || name.includes('red bull') || name.includes('bacchus') || name.includes('champion') || name.includes('vigor')) {
+        return ITEM_PHOTO_MAP.can;
+      }
+      if (cat === 7 || name.includes('អាហារសម្រន់')) return ITEM_PHOTO_MAP.snack;
+      if (cat === 1) return ITEM_PHOTO_MAP.hotEspresso;
+      if (name.includes('latte') || name.includes('caramel') || name.includes('brown sugar')) return ITEM_PHOTO_MAP.icedLatte;
+      return ITEM_PHOTO_MAP.icedCoffee;
+    }
 
     let state = loadState();
     let cart = [];
@@ -510,6 +609,14 @@
         loaded.exchangeRate = savedRate || DEFAULT_RATE;
         loaded.products = CATALOG_42;
         if (!Array.isArray(loaded.expenses)) loaded.expenses = [];
+        if (!Array.isArray(loaded.stock)) {
+          loaded.stock = [
+            { id: 'STK-1', name: 'គ្រាប់កាហ្វេ (Beans)', qty: 2000, unit: 'g', min_qty: 400 },
+            { id: 'STK-2', name: 'ទឹកដោះគោ (Milk)', qty: 6000, unit: 'ml', min_qty: 1200 },
+            { id: 'STK-3', name: 'ទឹកកក (Ice)', qty: 15000, unit: 'g', min_qty: 3000 }
+          ];
+        }
+        if (!Array.isArray(loaded.recipes)) loaded.recipes = [];
         return loaded;
       }
       return {
@@ -521,7 +628,13 @@
         orderType: 'Takeaway',
         orders: [],
         offlineQueue: [],
-        expenses: []
+        expenses: [],
+        stock: [
+          { id: 'STK-1', name: 'គ្រាប់កាហ្វេ (Beans)', qty: 2000, unit: 'g', min_qty: 400 },
+          { id: 'STK-2', name: 'ទឹកដោះគោ (Milk)', qty: 6000, unit: 'ml', min_qty: 1200 },
+          { id: 'STK-3', name: 'ទឹកកក (Ice)', qty: 15000, unit: 'g', min_qty: 3000 }
+        ],
+        recipes: []
       };
     }
 
@@ -539,6 +652,7 @@
     function applyRoleLayout() {
       const isCashier = String(state.role || 'OWNER').toUpperCase() === 'CASHIER';
       document.getElementById('tab-owner').style.display = isCashier ? 'none' : '';
+      document.getElementById('tab-stock').style.display = isCashier ? 'none' : '';
       document.getElementById('tab-settings').style.display = isCashier ? 'none' : '';
       document.getElementById('btnClearToday').style.display = isCashier ? 'none' : '';
       document.getElementById('roleBadge').textContent = isCashier ? '• អ្នកលក់ (CASHIER)' : '• ម្ចាស់ (OWNER)';
@@ -546,7 +660,7 @@
 
       const activeView = document.querySelector('.view.active');
       const activeId = activeView ? activeView.id : 'view-pos';
-      if (isCashier && (activeId === 'view-owner' || activeId === 'view-settings')) {
+      if (isCashier && (activeId === 'view-owner' || activeId === 'view-stock' || activeId === 'view-settings')) {
         switchTab('pos', document.getElementById('tab-pos'));
       }
     }
@@ -679,7 +793,7 @@
           : (p.manual_input === 'price' ? `បញ្ចូលតំលៃដោយដៃ (${fmtMoney(p.price_khr)})` : fmtMoney(p.price_khr));
         return `
           <div class="prod-card" onclick="addToCart(${p.id})">
-            <img class="prod-img" src="${MENU_IMAGES[p.category_id] || ''}" onerror="this.style.display='none'" />
+            <img class="prod-img" src="${getItemImage(p)}" onerror="this.style.display='none'" />
             <div class="prod-name">${p.name}</div>
             <div class="prod-price">${label}</div>
           </div>
@@ -774,6 +888,20 @@
 
     function clearCart() { cart = []; renderCart(); }
 
+    function deductStockForCart_(items) {
+      (items || []).forEach(it => {
+        const qtySold = Number(it.qty || 1);
+        (state.recipes || []).forEach(r => {
+          if (String(r.product_id) === String(it.product_id)) {
+            const st = (state.stock || []).find(s => String(s.id) === String(r.stock_id));
+            if (st) {
+              st.qty = Math.max(0, Number(st.qty || 0) - Number(r.qty_per_unit || 0) * qtySold);
+            }
+          }
+        });
+      });
+    }
+
     function getOrderItemsText_(o) {
       if (!o) return '—';
       if (Array.isArray(o.items) && o.items.length) {
@@ -807,7 +935,8 @@
         ? o.items.map(it => `<div style="display:flex;justify-content:space-between;margin:4px 0;"><span>${it.name} x${it.qty || 1}</span><strong>${fmtMoney(it.unit_price_khr * (it.qty || 1))}</strong></div>`).join('')
         : `<div style="margin:4px 0;">${getOrderItemsText_(o)}</div>`;
 
-      document.getElementById('printArea').innerHTML = `
+      const area = document.getElementById('printArea');
+      area.innerHTML = `
         <div style="font-family:system-ui,'Noto Sans Khmer',sans-serif;width:280px;margin:0 auto;padding:12px;color:#111;font-size:13px;">
           <h2 style="margin:0 0 4px;text-align:center;font-size:18px;">ស័ក្តិ កាហ្វេ (Sak Coffee)</h2>
           <div style="text-align:center;font-size:11px;color:#555;margin-bottom:10px;">ព្រែកលៀប ភ្នំពេញ | Tel: 098 97 92 06 / 099 97 92 06</div>
@@ -823,7 +952,7 @@
           <div style="text-align:center;font-size:11px;color:#555;">សូមអរគុណ! សូមអញ្ជើញមកពិសាម្តងទៀត</div>
         </div>
       `;
-      window.print();
+      setTimeout(() => window.print(), 60);
     }
 
     function reprintOrder(orderCode) {
@@ -854,6 +983,7 @@
         items_summary: cart.map(x => `${x.name}${x.size ? ' (' + x.size + ')' : ''} x${x.qty}`).join(', ')
       };
 
+      deductStockForCart_(order.items);
       state.orders.unshift(order);
       state.offlineQueue.push(order);
       saveLocal();
@@ -980,6 +1110,127 @@
       `).join('') : '<tr><td colspan="4" style="color:var(--muted);">មិនទាន់មានកំណត់ត្រាចំណាយទេ</td></tr>';
     }
 
+    function resetStockForm() {
+      document.getElementById('stockForm')?.reset();
+      document.getElementById('stockEditId').value = '';
+    }
+
+    function editStockItem(id) {
+      const item = (state.stock || []).find(s => String(s.id) === String(id));
+      if (!item) return;
+      document.getElementById('stockEditId').value = item.id;
+      document.getElementById('stockName').value = item.name;
+      document.getElementById('stockQty').value = item.qty;
+      document.getElementById('stockUnit').value = item.unit || 'g';
+      document.getElementById('stockMin').value = item.min_qty || 0;
+    }
+
+    function adjustStockQty(id, delta) {
+      const item = (state.stock || []).find(s => String(s.id) === String(id));
+      if (!item) return;
+      item.qty = Math.max(0, Number(item.qty || 0) + Number(delta || 0));
+      saveLocal();
+      renderStockView();
+    }
+
+    function deleteStockItem(id) {
+      if (!confirm('លុបវត្ថុធាតុដើមនេះចេញពីស្តុកមែនទេ?')) return;
+      state.stock = (state.stock || []).filter(s => String(s.id) !== String(id));
+      state.recipes = (state.recipes || []).filter(r => String(r.stock_id) !== String(id));
+      saveLocal();
+      renderStockView();
+    }
+
+    function submitStockItem(e) {
+      e.preventDefault();
+      const editId = document.getElementById('stockEditId').value.trim();
+      const rec = {
+        id: editId || ('STK-' + Date.now()),
+        name: document.getElementById('stockName').value.trim(),
+        qty: Number(document.getElementById('stockQty').value || 0),
+        unit: document.getElementById('stockUnit').value || 'g',
+        min_qty: Number(document.getElementById('stockMin').value || 0)
+      };
+      const idx = (state.stock || []).findIndex(s => String(s.id) === String(rec.id));
+      if (idx >= 0) state.stock[idx] = rec;
+      else state.stock.push(rec);
+      saveLocal();
+      resetStockForm();
+      renderStockView();
+    }
+
+    function submitRecipeItem(e) {
+      e.preventDefault();
+      const prodId = document.getElementById('rcpProdId').value;
+      const stockId = document.getElementById('rcpStockId').value;
+      const qtyPerUnit = Number(document.getElementById('rcpQty').value || 0);
+      if (!prodId || !stockId || qtyPerUnit <= 0) return;
+      state.recipes.push({
+        id: 'RCP-' + Date.now(),
+        product_id: Number(prodId),
+        stock_id: stockId,
+        qty_per_unit: qtyPerUnit
+      });
+      saveLocal();
+      document.getElementById('rcpQty').value = '';
+      renderStockView();
+    }
+
+    function deleteRecipeItem(id) {
+      state.recipes = (state.recipes || []).filter(r => String(r.id) !== String(id));
+      saveLocal();
+      renderStockView();
+    }
+
+    function renderStockView() {
+      const list = state.stock || [];
+      document.getElementById('stockTbody').innerHTML = list.length ? list.map(s => {
+        const low = Number(s.qty || 0) <= Number(s.min_qty || 0);
+        const safeId = String(s.id).replace(/'/g, "\\'");
+        return `
+          <tr>
+            <td><strong>${s.name}</strong> ${low ? '<span style="color:var(--warn);">⚠️ ជិតអស់</span>' : ''}</td>
+            <td><strong>${s.qty}</strong></td>
+            <td>${s.unit}</td>
+            <td>${s.min_qty}</td>
+            <td class="row-flex">
+              <button type="button" class="chip" onclick="adjustStockQty('${safeId}', 100)">+100</button>
+              <button type="button" class="chip" onclick="adjustStockQty('${safeId}', -100)">-100</button>
+              <button type="button" class="chip" onclick="editStockItem('${safeId}')">កែ</button>
+              <button type="button" class="chip danger" onclick="deleteStockItem('${safeId}')">លុប</button>
+            </td>
+          </tr>
+        `;
+      }).join('') : '<tr><td colspan="5" style="color:var(--muted);">មិនទាន់មានស្តុកទេ</td></tr>';
+
+      const pSel = document.getElementById('rcpProdId');
+      const sSel = document.getElementById('rcpStockId');
+      if (pSel) {
+        const curP = pSel.value;
+        pSel.innerHTML = CATALOG_42.map(p => `<option value="${p.id}">${p.id}. ${p.name}</option>`).join('');
+        if (curP) pSel.value = curP;
+      }
+      if (sSel) {
+        const curS = sSel.value;
+        sSel.innerHTML = list.map(s => `<option value="${s.id}">${s.name} (${s.unit})</option>`).join('');
+        if (curS) sSel.value = curS;
+      }
+
+      document.getElementById('recipeTbody').innerHTML = (state.recipes || []).length ? state.recipes.map(r => {
+        const prod = CATALOG_42.find(p => Number(p.id) === Number(r.product_id));
+        const st = list.find(s => String(s.id) === String(r.stock_id));
+        const safeId = String(r.id).replace(/'/g, "\\'");
+        return `
+          <tr>
+            <td>${prod ? prod.name : r.product_id}</td>
+            <td>${st ? st.name : r.stock_id}</td>
+            <td>${r.qty_per_unit} ${st ? st.unit : ''}</td>
+            <td><button type="button" class="chip danger" onclick="deleteRecipeItem('${safeId}')">លុប</button></td>
+          </tr>
+        `;
+      }).join('') : '<tr><td colspan="4" style="color:var(--muted);">មិនទាន់មានរូបមន្តកាត់ស្តុកទេ</td></tr>';
+    }
+
     function saveConfig() {
       state.apiUrl = document.getElementById('cfgApiUrl').value.trim() || DEFAULT_API_URL;
       state.exchangeRate = Number(document.getElementById('cfgRate').value || DEFAULT_RATE);
@@ -999,6 +1250,7 @@
     }
 
     function renderAll() {
+      if (state.dark) document.body.classList.add('dark');
       document.getElementById('cfgApiUrl').value = state.apiUrl || DEFAULT_API_URL;
       document.getElementById('cfgRate').value = state.exchangeRate || DEFAULT_RATE;
       setOrderType(state.orderType || 'Takeaway');
@@ -1009,6 +1261,7 @@
       renderOrdersTable();
       renderSalesPage();
       renderOwnerView();
+      renderStockView();
     }
 
     setSalesTodayDefault();
