@@ -539,7 +539,7 @@
   <div id="printArea"></div>
 
   <script>
-    const STORAGE_KEY = 'sak_coffee_pos_state_km_v2';
+    const STORAGE_KEY = 'sak_coffee_pos_state_km_v3';
     const SAVED_URL_KEY = 'sak_coffee_saved_api_url';
     const SAVED_RATE_KEY = 'sak_coffee_saved_rate';
     const DEFAULT_RATE = 4000;
@@ -750,20 +750,25 @@
 
     function applyRoleAccess() {
       const isCashier = String(state.role || 'OWNER').toUpperCase() === 'CASHIER';
-      const ownerTabs = ['tab-sales', 'tab-menu', 'tab-dashboard', 'tab-inventory', 'tab-ai', 'tab-settings'];
+      const posTab = document.getElementById('tab-pos');
+      const salesTab = document.getElementById('tab-sales');
+      const ownerTabs = ['tab-menu', 'tab-dashboard', 'tab-inventory', 'tab-ai', 'tab-settings'];
+
+      if (posTab) posTab.style.display = isCashier ? '' : 'none';
+      if (salesTab) salesTab.style.display = '';
       ownerTabs.forEach(id => {
         const el = document.getElementById(id);
         if (el) el.style.display = isCashier ? 'none' : '';
       });
-      document.getElementById('tab-pos').style.display = '';
+
       document.getElementById('btnAuth').textContent = isCashier ? 'អ្នកលក់ (CASHIER)' : 'ម្ចាស់ (OWNER)';
 
       const activeView = document.querySelector('.view.active');
       const activeId = activeView ? activeView.id : 'view-pos';
-      if (isCashier && activeId !== 'view-pos') {
-        switchTab('pos', document.getElementById('tab-pos'));
+      if (isCashier && activeId !== 'view-pos' && activeId !== 'view-sales') {
+        switchTab('pos', posTab);
       } else if (!isCashier && activeId === 'view-pos') {
-        switchTab('sales', document.getElementById('tab-sales'));
+        switchTab('sales', salesTab);
       }
     }
 
