@@ -89,6 +89,9 @@
     .pos-layout { display: grid; grid-template-columns: 1.65fr 1fr; gap: 14px; align-items: start; }
     @media (max-width: 980px) { .pos-layout { grid-template-columns: 1fr; } }
 
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+
     .card {
       background: var(--surface); border: 1px solid var(--border);
       border-radius: 14px; padding: 14px; margin-bottom: 14px;
@@ -288,7 +291,7 @@
             <input id="salesSearchInput" placeholder="ស្វែងរកលេខវិក្កយបត្រ ឬមុខទំនិញ" oninput="renderSalesPage()" />
             <button type="button" class="chip" onclick="salesShowAll=false;setSalesTodayDefault();renderSalesPage();">ថ្ងៃនេះ (Today)</button>
             <button type="button" class="chip" onclick="salesShowAll=true;document.getElementById('salesDateFilter').value='';renderSalesPage();">ទាំងអស់ (All)</button>
-            <button type="button" class="chip danger" onclick="clearTodaySalesSession()">Clear Today</button>
+            <button type="button" class="chip danger" id="btnClearToday" onclick="clearTodaySalesSession()">Clear Today</button>
             <button type="button" class="chip" onclick="exportOrdersCsv()">Export CSV</button>
           </div>
         </div>
@@ -316,28 +319,30 @@
     <section id="view-owner" class="view">
       <div class="kpi-grid" id="ownerKpiGrid"></div>
 
-      <div class="card">
-        <div class="row-flex" style="justify-content:space-between;">
-          <strong>កត់ត្រាចំណាយប្រចាំថ្ងៃ (៛) — ផ្ទាំងម្ចាស់</strong>
-          <input type="date" id="ownerFilterDate" onchange="renderOwnerView()" />
+      <div class="grid-2">
+        <div class="card">
+          <strong>កត់ត្រាចំណាយប្រចាំថ្ងៃ (៛)</strong>
+          <form id="expForm" onsubmit="submitOwnerExpense(event)" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
+            <input id="ownerExpCat" placeholder="ប្រភេទ (ឧ. ទឹកកក, កែវ, ថ្លៃភ្លើង)" required />
+            <input id="ownerExpDesc" placeholder="បរិយាយ" />
+            <input id="ownerExpAmt" type="number" step="100" placeholder="ចំនួនទឹកប្រាក់ (រៀល ៛)" required />
+            <button type="submit" class="primary">កត់ត្រាចំណាយ</button>
+          </form>
         </div>
-        <form onsubmit="submitOwnerExpense(event)" class="row-flex" style="margin-top:10px;">
-          <input id="ownerExpCat" placeholder="ប្រភេទ (ឧ. ទឹកកក, កែវ, ថ្លៃភ្លើង)" required />
-          <input id="ownerExpDesc" placeholder="បរិយាយ" class="grow" />
-          <input id="ownerExpAmt" type="number" step="100" placeholder="ចំនួនទឹកប្រាក់ (រៀល ៛)" required />
-          <button type="submit" class="primary" style="flex:0 0 auto;">កត់ត្រាចំណាយ</button>
-        </form>
-      </div>
 
-      <div class="card">
-        <strong>បញ្ជីចំណាយដែលបានកត់ត្រា (៛)</strong>
-        <div style="overflow:auto;margin-top:8px;">
-          <table>
-            <thead>
-              <tr><th>កាលបរិច្ឆេទ</th><th>ប្រភេទ</th><th>បរិយាយ</th><th>ចំនួនទឹកប្រាក់ (៛)</th></tr>
-            </thead>
-            <tbody id="ownerExpTbody"></tbody>
-          </table>
+        <div class="card">
+          <div class="row-flex" style="justify-content:space-between;">
+            <strong>បញ្ជីចំណាយ (៛)</strong>
+            <input type="date" id="ownerFilterDate" onchange="renderOwnerView()" />
+          </div>
+          <div style="overflow:auto;margin-top:8px;">
+            <table>
+              <thead>
+                <tr><th>កាលបរិច្ឆេទ</th><th>ប្រភេទ</th><th>បរិយាយ</th><th>ចំនួនទឹកប្រាក់ (៛)</th></tr>
+              </thead>
+              <tbody id="ownerExpTbody"></tbody>
+            </table>
+          </div>
         </div>
       </div>
     </section>
@@ -345,13 +350,13 @@
     <section id="view-settings" class="view">
       <div class="card">
         <strong>Backend & System Settings (ម្ចាស់ / OWNER)</strong>
-        <div style="margin-top:10px;display:flex;flex-direction:column;gap:8px;max-width:640px;">
+        <form id="cfgForm" onsubmit="event.preventDefault();saveConfig();" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;max-width:640px;">
           <label>Google Apps Script Web App URL (/exec)</label>
           <input id="cfgApiUrl" placeholder="https://script.google.com/macros/s/.../exec" />
           <label>អត្រាប្តូរប្រាក់ (1 USD = ? KHR)</label>
           <input id="cfgRate" type="number" step="1" value="4000" />
-          <button class="primary" style="max-width:180px;margin-top:6px;" onclick="saveConfig()">Save Config</button>
-        </div>
+          <button type="submit" class="primary" style="max-width:180px;margin-top:6px;">Save Config</button>
+        </form>
       </div>
     </section>
   </main>
@@ -359,20 +364,22 @@
   <div class="modal-backdrop" id="authModal">
     <div class="modal-card">
       <h3>Sign In / Switch Role</h3>
-      <div class="field"><label>User Name</label><input id="authEmail" placeholder="បញ្ចូល User Name" /></div>
-      <div class="field"><label>PIN / Password</label><input id="authPin" type="password" placeholder="••••" /></div>
-      <div class="field">
-        <label>Role</label>
-        <select id="authOfflineRole">
-          <option value="CASHIER">អ្នកលក់ (CASHIER)</option>
-          <option value="OWNER">ម្ចាស់ (OWNER)</option>
-        </select>
-      </div>
-      <div class="row-flex" style="margin-top:12px;">
-        <button class="primary" onclick="loginServer()">Server Login</button>
-        <button class="secondary" onclick="loginOfflineFallback()">Offline Session</button>
-      </div>
-      <button class="secondary" style="width:100%;margin-top:8px;" onclick="closeAuthModal()">Close</button>
+      <form id="authForm" onsubmit="event.preventDefault();loginServer();">
+        <div class="field"><label>User Name</label><input id="authEmail" placeholder="បញ្ចូល User Name" /></div>
+        <div class="field"><label>PIN / Password</label><input id="authPin" type="password" placeholder="••••" /></div>
+        <div class="field">
+          <label>Role</label>
+          <select id="authOfflineRole">
+            <option value="CASHIER">អ្នកលក់ (CASHIER)</option>
+            <option value="OWNER">ម្ចាស់ (OWNER)</option>
+          </select>
+        </div>
+        <div class="row-flex" style="margin-top:12px;">
+          <button type="submit" class="primary">Server Login</button>
+          <button type="button" class="secondary" onclick="loginOfflineFallback()">Offline Session</button>
+        </div>
+      </form>
+      <button type="button" class="secondary" style="width:100%;margin-top:8px;" onclick="closeAuthModal()">Close</button>
     </div>
   </div>
 
@@ -533,6 +540,7 @@
       const isCashier = String(state.role || 'OWNER').toUpperCase() === 'CASHIER';
       document.getElementById('tab-owner').style.display = isCashier ? 'none' : '';
       document.getElementById('tab-settings').style.display = isCashier ? 'none' : '';
+      document.getElementById('btnClearToday').style.display = isCashier ? 'none' : '';
       document.getElementById('roleBadge').textContent = isCashier ? '• អ្នកលក់ (CASHIER)' : '• ម្ចាស់ (OWNER)';
       document.getElementById('btnAuth').textContent = isCashier ? 'អ្នកលក់ (CASHIER)' : 'ម្ចាស់ (OWNER)';
 
