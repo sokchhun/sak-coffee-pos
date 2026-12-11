@@ -1,4 +1,4 @@
-const STORAGE_KEY = 'sak_coffee_ai_state_khr_4000_v9';
+const STORAGE_KEY = 'sak_coffee_ai_state_khr_4000_v11';
 const SAVED_URL_KEY = 'sak_coffee_saved_api_url';
 const SAVED_RATE_KEY = 'sak_coffee_saved_rate';
 const DEFAULT_RATE = 4000;
@@ -36,6 +36,44 @@ const I18N = {
     todayOrdersTitle: "Today's Sales (៛)"
   }
 };
+
+// រូបភាពតាមប្រភេទ និងឈ្មោះភេសជ្ជៈ/មុខទំនិញ
+const MENU_IMAGES = {
+  hotCoffee: 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=320&q=80',
+  hotChocolate: 'https://images.unsplash.com/photo-1542990253-0d0f5be5f0ed?auto=format&fit=crop&w=320&q=80',
+  hotMatcha: 'https://images.unsplash.com/photo-1515823064-d6e0c04616a7?auto=format&fit=crop&w=320&q=80',
+  icedCoffee: 'https://images.unsplash.com/photo-1517701604599-bb29b565090c?auto=format&fit=crop&w=320&q=80',
+  icedLatte: 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=320&q=80',
+  icedMatcha: 'https://images.unsplash.com/photo-1536256263959-770b48d82b0a?auto=format&fit=crop&w=320&q=80',
+  lemonTea: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=320&q=80',
+  frappe: 'https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=320&q=80',
+  soda: 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=320&q=80',
+  bubbleTea: 'https://images.unsplash.com/photo-1558857563-b371033873b8?auto=format&fit=crop&w=320&q=80',
+  canned: 'https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=320&q=80',
+  snack: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=320&q=80'
+};
+
+function getProductImage_(p) {
+  if (p && p.image_url && String(p.image_url).trim()) return String(p.image_url).trim();
+  const n = String((p && p.name) || '').toLowerCase();
+  const cat = Number((p && p.category_id) || 0);
+
+  if (n.includes('lemon') || n.includes('ក្រូចឆ្មា')) return MENU_IMAGES.lemonTea;
+  if (n.includes('matcha') || n.includes('green tea') || n.includes('តែបៃតង')) {
+    return cat === 1 ? MENU_IMAGES.hotMatcha : MENU_IMAGES.icedMatcha;
+  }
+  if (n.includes('chocolate') || n.includes('mocha') || n.includes('សូកូឡា') || n.includes('ម៉ូកា')) {
+    return cat === 1 ? MENU_IMAGES.hotChocolate : MENU_IMAGES.icedLatte;
+  }
+  if (cat === 1) return MENU_IMAGES.hotCoffee;
+  if (cat === 2) return n.includes('latte') || n.includes('caramel') || n.includes('brown sugar') ? MENU_IMAGES.icedLatte : MENU_IMAGES.icedCoffee;
+  if (cat === 3) return MENU_IMAGES.frappe;
+  if (cat === 4) return MENU_IMAGES.soda;
+  if (cat === 5) return MENU_IMAGES.bubbleTea;
+  if (cat === 6) return MENU_IMAGES.canned;
+  if (cat === 7) return MENU_IMAGES.snack;
+  return MENU_IMAGES.icedCoffee;
+}
 
 // បញ្ជីមុខទំនិញទាំង ៤២ មុខ តាមឯកសារ ម៉ឺនុយ.docx និងអត្រា 4,000 ៛
 const CATALOG_42 = [
@@ -103,6 +141,34 @@ let state = loadState();
 let cart = [];
 let activeCat = 'all';
 let isSyncing = false;
+let salesShowAll = false;
+
+function getLocalTodayStr_() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function getOrderDayStr_(isoOrStr) {
+  if (!isoOrStr) return '';
+  const dt = new Date(isoOrStr);
+  if (!isNaN(dt.getTime())) {
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, '0');
+    const d = String(dt.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  const s = String(isoOrStr);
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  return '';
+}
+
+function setSalesTodayDefault() {
+  const inp = document.getElementById('salesDateFilter');
+  if (inp) inp.value = getLocalTodayStr_();
+}
 
 function loadState() {
   let loaded = null;
@@ -118,7 +184,9 @@ function loadState() {
     if (!loaded.apiUrl) loaded.apiUrl = savedUrl || DEFAULT_API_URL;
     loaded.exchangeRate = savedRate || DEFAULT_RATE;
     if (!Array.isArray(loaded.categories) || loaded.categories.length === 0) loaded.categories = CATEGORIES;
-    if (!Array.isArray(loaded.products) || loaded.products.length === 0) loaded.products = CATALOG_42;
+    loaded.products = CATALOG_42;
+    if (!Array.isArray(loaded.ingredients)) loaded.ingredients = [];
+    if (!Array.isArray(loaded.recipes)) loaded.recipes = [];
     return loaded;
   }
 
@@ -140,9 +208,9 @@ function loadState() {
     orders: [],
     offlineQueue: [],
     ingredients: [
-      { id: 'ING-1', name: 'Espresso Beans', unit: 'g', stock_qty: 2000, min_stock_qty: 400, unit_cost_usd: 0.02 },
-      { id: 'ING-2', name: 'Fresh Milk', unit: 'ml', stock_qty: 8000, min_stock_qty: 1500, unit_cost_usd: 0.002 },
-      { id: 'ING-3', name: 'Ice', unit: 'g', stock_qty: 15000, min_stock_qty: 3000, unit_cost_usd: 0.0002 }
+      { id: 'ING-1', name: 'Espresso Beans', unit: 'g', stock_qty: 2000, min_stock_qty: 400, unit_cost_khr: 80, unit_cost_usd: 0.02 },
+      { id: 'ING-2', name: 'Fresh Milk', unit: 'ml', stock_qty: 8000, min_stock_qty: 1500, unit_cost_khr: 8, unit_cost_usd: 0.002 },
+      { id: 'ING-3', name: 'Ice', unit: 'g', stock_qty: 15000, min_stock_qty: 3000, unit_cost_khr: 1, unit_cost_usd: 0.0002 }
     ],
     recipes: [
       { id: 'RCP-1', product_id: 8, size: 'M', ingredient_id: 'ING-1', qty_required: 18 },
@@ -271,6 +339,12 @@ function switchTab(tab, btn) {
   document.getElementById('view-' + tab)?.classList.add('active');
   document.querySelectorAll('.nav-group button').forEach(b => b.classList.remove('active-tab'));
   if (btn) btn.classList.add('active-tab');
+  if (tab === 'sales') {
+    const dateInp = document.getElementById('salesDateFilter');
+    if (dateInp && !dateInp.value && !salesShowAll) {
+      dateInp.value = getLocalTodayStr_();
+    }
+  }
   if ((tab === 'sales' || tab === 'dashboard') && navigator.onLine && state.token) {
     pullServerBootstrap(false);
   }
@@ -397,15 +471,6 @@ async function pullServerBootstrap(showAlert) {
     state.exchangeRate = rate;
 
     if (Array.isArray(d.categories) && d.categories.length) state.categories = d.categories;
-    if (Array.isArray(d.products) && d.products.length) {
-      state.products = d.products.map(p => ({
-        ...p,
-        name: p.name || p.name_km || p.name_en || 'មុខទំនិញ',
-        price_khr: p.price_khr !== undefined && p.price_khr !== '' ? Math.round(Number(p.price_khr)) : Math.round(Number(p.price_usd || 0) * rate),
-        cost_khr: p.cost_khr !== undefined && p.cost_khr !== '' ? Math.round(Number(p.cost_khr)) : Math.round(Number(p.cost_usd || 0) * rate)
-      }));
-    }
-    if (Array.isArray(d.discounts) && d.discounts.length) state.discounts = d.discounts;
     if (Array.isArray(d.orders)) {
       const normalizedServer = d.orders.map(o => ({
         ...o,
@@ -416,8 +481,8 @@ async function pullServerBootstrap(showAlert) {
       }));
       state.orders = mergeOrdersByCode_(normalizedServer, state.orders, state.offlineQueue);
     }
-    if (Array.isArray(d.ingredients)) state.ingredients = d.ingredients;
-    if (Array.isArray(d.recipes)) state.recipes = d.recipes;
+    if (Array.isArray(d.ingredients) && d.ingredients.length) state.ingredients = d.ingredients;
+    if (Array.isArray(d.recipes) && d.recipes.length) state.recipes = d.recipes;
     if (Array.isArray(d.expenses)) {
       state.expenses = d.expenses.map(e => ({
         ...e,
@@ -471,7 +536,7 @@ function renderProducts() {
 
     return `
       <div class="prod-card" onclick="addToCart('${p.id}')">
-        <img class="prod-img" src="${p.image_url || 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=300&q=80'}" onerror="this.style.display='none'" />
+        <img class="prod-img" src="${getProductImage_(p)}" onerror="this.style.display='none'" />
         <div class="prod-name">${p.name}</div>
         <div class="prod-price">${priceLabel}</div>
       </div>
@@ -643,7 +708,7 @@ function printReceiptByOrder(o) {
           <strong>${fmtMoney(lineKhr)}</strong>
         </div>`;
       }).join('')
-    : `<div style="margin:4px 0;">${o.items_summary || ''}</div>`;
+    : `<div style="margin:4px 0;">${getOrderItemsText_(o)}</div>`;
 
   const win = window.open('', '_blank', 'width=360,height=600');
   if (!win) {
@@ -764,34 +829,71 @@ function renderOrdersTable() {
   const tbody = document.getElementById('ordersTbody');
   if (!tbody) return;
   const rate = Number(state.exchangeRate || DEFAULT_RATE);
-  tbody.innerHTML = state.orders.slice(0, 50).map(o => {
+  const todayStr = getLocalTodayStr_();
+  const todayList = state.orders.filter(o => getOrderDayStr_(o.created_at) === todayStr);
+
+  tbody.innerHTML = todayList.slice(0, 50).map(o => {
     const khr = o.total_khr ? Number(o.total_khr) : Math.round(Number(o.total_usd || 0) * rate);
     return `
       <tr>
         <td><strong>${o.order_code}</strong></td>
         <td>${new Date(o.created_at).toLocaleTimeString()}</td>
-        <td>${o.items_summary || ''}</td>
+        <td>${getOrderItemsText_(o)}</td>
         <td><strong>${fmtMoney(khr)}</strong></td>
         <td>${o.payment_method}</td>
         <td>${o.status || 'COMPLETED'}</td>
         <td>${o.synced ? '✅' : '⏳'}</td>
       </tr>
     `;
-  }).join('');
+  }).join('') || '<tr><td colspan="7" style="color:var(--muted);">មិនទាន់មានវិក្កយបត្រថ្ងៃនេះទេ</td></tr>';
+}
+
+function clearTodaySalesSession() {
+  const targetDay = document.getElementById('salesDateFilter')?.value || getLocalTodayStr_();
+  if (!confirm(`សម្អាតបញ្ជីប្រវត្តិលក់សម្រាប់ថ្ងៃ ${targetDay} ចេញពីអេក្រង់បច្ចុប្បន្នមែនទេ? (ទិន្នន័យដើមក្នុង Google Sheet នៅរក្សាទុកដដែល)`)) return;
+  state.orders = state.orders.filter(o => getOrderDayStr_(o.created_at) !== targetDay);
+  saveLocal();
+  renderAll();
+}
+
+function getOrderItemsText_(o) {
+  if (Array.isArray(o.items) && o.items.length) {
+    const names = o.items.map(it => {
+      const nm = String(it.name || '').trim() || 'មុខទំនិញ';
+      const mod = [it.size, it.sugar_level].filter(Boolean).join(', ');
+      return `${nm}${mod ? ' (' + mod + ')' : ''} x${it.qty || 1}`;
+    }).filter(Boolean);
+    if (names.length) return names.join(', ');
+  }
+  const sum = String(o.items_summary || '').trim();
+  if (sum && !sum.startsWith('[')) return sum;
+  return 'មុខទំនិញ';
 }
 
 function renderSalesPage() {
   const tbody = document.getElementById('salesPageTbody');
   const sumBar = document.getElementById('salesSummaryBar');
+  const heading = document.getElementById('salesHeadingTitle');
   if (!tbody) return;
 
-  const fDate = document.getElementById('salesDateFilter')?.value || '';
+  const dateInp = document.getElementById('salesDateFilter');
+  if (dateInp && !dateInp.value && !salesShowAll) {
+    dateInp.value = getLocalTodayStr_();
+  }
+  const fDate = dateInp?.value || '';
   const q = (document.getElementById('salesSearchInput')?.value || '').trim().toLowerCase();
   const rate = Number(state.exchangeRate || DEFAULT_RATE);
 
+  if (heading) {
+    heading.textContent = fDate
+      ? `ប្រវត្តិលក់ប្រចាំថ្ងៃ (${fDate} • ៛)`
+      : `ប្រវត្តិលក់ទាំងអស់ (All Sales History • ៛)`;
+  }
+
   const list = state.orders.filter(o => {
-    const matchDate = !fDate || String(o.created_at || '').slice(0, 10) === fDate;
-    const hay = `${o.order_code || ''} ${o.items_summary || ''} ${o.payment_method || ''} ${o.order_type || ''}`.toLowerCase();
+    const matchDate = !fDate || getOrderDayStr_(o.created_at) === fDate;
+    const itemsTxt = getOrderItemsText_(o);
+    const hay = `${o.order_code || ''} ${itemsTxt} ${o.payment_method || ''} ${o.order_type || ''}`.toLowerCase();
     const matchQ = !q || hay.includes(q);
     return matchDate && matchQ;
   });
@@ -805,12 +907,13 @@ function renderSalesPage() {
     const khr = o.total_khr ? Math.round(Number(o.total_khr)) : Math.round(Number(o.total_usd || 0) * rate);
     const dt = o.created_at ? new Date(o.created_at).toLocaleString('km-KH') : '-';
     const safeCode = String(o.order_code || '').replace(/'/g, "\\'");
+    const itemsText = getOrderItemsText_(o);
     return `
       <tr>
         <td><strong>${o.order_code || '-'}</strong></td>
         <td>${dt}</td>
         <td>${o.order_type || 'Takeaway'}</td>
-        <td>${o.items_summary || ''}</td>
+        <td>${itemsText}</td>
         <td><strong>${fmtMoney(khr)}</strong></td>
         <td>${o.payment_method || 'Cash'}</td>
         <td>${o.status || 'COMPLETED'}</td>
@@ -818,7 +921,7 @@ function renderSalesPage() {
         <td><button type="button" class="chip" onclick="reprintOrder('${safeCode}')">🖨️ Reprint</button></td>
       </tr>
     `;
-  }).join('') : '<tr><td colspan="9" style="color:var(--muted);">មិនទាន់មានទិន្នន័យប្រវត្តិលក់ទេ</td></tr>';
+  }).join('') : '<tr><td colspan="9" style="color:var(--muted);">មិនទាន់មានទិន្នន័យប្រវត្តិលក់សម្រាប់ថ្ងៃនេះទេ</td></tr>';
 }
 
 function renderMenuManager() {
@@ -937,8 +1040,8 @@ function renderDashboard() {
   const kpi = document.getElementById('kpiGrid');
   if (!kpi) return;
   const fDate = document.getElementById('filterDate')?.value || '';
-  const orders = fDate ? state.orders.filter(o => String(o.created_at).slice(0, 10) === fDate) : state.orders;
-  const expenses = fDate ? state.expenses.filter(e => String(e.created_at).slice(0, 10) === fDate) : state.expenses;
+  const orders = fDate ? state.orders.filter(o => getOrderDayStr_(o.created_at) === fDate) : state.orders;
+  const expenses = fDate ? state.expenses.filter(e => getOrderDayStr_(e.created_at) === fDate) : state.expenses;
   const rate = Number(state.exchangeRate || DEFAULT_RATE);
 
   const revKhr = orders.reduce((s, o) => s + (o.total_khr ? Number(o.total_khr) : Math.round(Number(o.total_usd || 0) * rate)), 0);
@@ -986,34 +1089,174 @@ async function submitExpense(e) {
   }
 }
 
+function resetIngredientForm() {
+  document.getElementById('ingForm')?.reset();
+  const hid = document.getElementById('ingEditId');
+  if (hid) hid.value = '';
+}
+
+function editIngredientItem(id) {
+  const item = state.ingredients.find(x => String(x.id) === String(id));
+  if (!item) return;
+  const rate = Number(state.exchangeRate || DEFAULT_RATE);
+  const costKhr = item.unit_cost_khr !== undefined && item.unit_cost_khr !== ''
+    ? Math.round(Number(item.unit_cost_khr))
+    : Math.round(Number(item.unit_cost_usd || 0) * rate);
+  document.getElementById('ingEditId').value = item.id;
+  document.getElementById('ingName').value = item.name || '';
+  document.getElementById('ingStock').value = Number(item.stock_qty || 0);
+  document.getElementById('ingUnit').value = item.unit || 'g';
+  document.getElementById('ingMin').value = Number(item.min_stock_qty || 0);
+  document.getElementById('ingCost').value = costKhr;
+}
+
+function deleteIngredientItem(id) {
+  if (!confirm('លុបវត្ថុធាតុដើមនេះចេញមែនទេ?')) return;
+  state.ingredients = state.ingredients.filter(x => String(x.id) !== String(id));
+  saveLocal();
+  renderAll();
+}
+
+async function submitIngredientForm(e) {
+  e.preventDefault();
+  const editId = String(document.getElementById('ingEditId')?.value || '').trim();
+  const rate = Number(state.exchangeRate || DEFAULT_RATE);
+  const costKhr = Math.round(Number(document.getElementById('ingCost')?.value || 0));
+  const ing = {
+    id: editId || ('ING-' + Date.now()),
+    name: String(document.getElementById('ingName')?.value || '').trim(),
+    stock_qty: Number(document.getElementById('ingStock')?.value || 0),
+    unit: String(document.getElementById('ingUnit')?.value || 'g'),
+    min_stock_qty: Number(document.getElementById('ingMin')?.value || 0),
+    unit_cost_khr: costKhr,
+    unit_cost_usd: Number((costKhr / rate).toFixed(4))
+  };
+
+  const idx = state.ingredients.findIndex(x => String(x.id) === String(ing.id));
+  if (idx >= 0) state.ingredients[idx] = { ...state.ingredients[idx], ...ing };
+  else state.ingredients.push(ing);
+
+  saveLocal();
+  resetIngredientForm();
+  renderAll();
+
+  if (navigator.onLine && state.token) {
+    try { await callBackend({ action: 'save_ingredient', ingredient: ing }); } catch (err) {}
+  }
+}
+
+function resetRecipeForm() {
+  document.getElementById('recipeForm')?.reset();
+  const hid = document.getElementById('rcpEditId');
+  if (hid) hid.value = '';
+}
+
+function editRecipeItem(id) {
+  const r = state.recipes.find(x => String(x.id) === String(id));
+  if (!r) return;
+  document.getElementById('rcpEditId').value = r.id;
+  document.getElementById('rcpProdSelect').value = String(r.product_id);
+  document.getElementById('rcpSize').value = r.size || 'M';
+  document.getElementById('rcpIngSelect').value = String(r.ingredient_id);
+  document.getElementById('rcpQty').value = Number(r.qty_required || 0);
+}
+
+function deleteRecipeItem(id) {
+  if (!confirm('លុបរូបមន្តផ្សំនេះចេញមែនទេ?')) return;
+  state.recipes = state.recipes.filter(x => String(x.id) !== String(id));
+  saveLocal();
+  renderAll();
+}
+
+async function submitRecipeForm(e) {
+  e.preventDefault();
+  const editId = String(document.getElementById('rcpEditId')?.value || '').trim();
+  const rcp = {
+    id: editId || ('RCP-' + Date.now()),
+    product_id: Number(document.getElementById('rcpProdSelect')?.value || 1),
+    size: String(document.getElementById('rcpSize')?.value || 'M'),
+    ingredient_id: String(document.getElementById('rcpIngSelect')?.value || ''),
+    qty_required: Number(document.getElementById('rcpQty')?.value || 0)
+  };
+
+  const idx = state.recipes.findIndex(x => String(x.id) === String(rcp.id));
+  if (idx >= 0) state.recipes[idx] = { ...state.recipes[idx], ...rcp };
+  else state.recipes.push(rcp);
+
+  saveLocal();
+  resetRecipeForm();
+  renderAll();
+
+  if (navigator.onLine && state.token) {
+    try { await callBackend({ action: 'save_recipe', recipe: rcp }); } catch (err) {}
+  }
+}
+
 function renderInventoryAndRecipes() {
   const invTbody = document.getElementById('invTbody');
   const rate = Number(state.exchangeRate || DEFAULT_RATE);
   if (invTbody) {
-    invTbody.innerHTML = state.ingredients.map(i => `
-      <tr>
-        <td><strong>${i.name}</strong></td>
-        <td>${i.stock_qty}</td>
-        <td>${i.unit}</td>
-        <td>${i.min_stock_qty}</td>
-        <td>${fmtMoney(Math.round(Number(i.unit_cost_usd || 0) * rate))}</td>
-        <td>
-          <button class="chip" onclick="adjustStockLocal('${i.id}', 100)">+100</button>
-          <button class="chip" onclick="adjustStockLocal('${i.id}', -100)">-100</button>
-        </td>
-      </tr>
-    `).join('');
+    invTbody.innerHTML = state.ingredients.length ? state.ingredients.map(i => {
+      const costKhr = i.unit_cost_khr !== undefined && i.unit_cost_khr !== ''
+        ? Math.round(Number(i.unit_cost_khr))
+        : Math.round(Number(i.unit_cost_usd || 0) * rate);
+      const safeId = String(i.id || '').replace(/'/g, "\\'");
+      return `
+        <tr>
+          <td><strong>${i.name}</strong></td>
+          <td>${i.stock_qty}</td>
+          <td>${i.unit}</td>
+          <td>${i.min_stock_qty}</td>
+          <td>${fmtMoney(costKhr)}</td>
+          <td class="row-flex">
+            <button type="button" class="chip" onclick="adjustStockLocal('${safeId}', 100)">+100</button>
+            <button type="button" class="chip" onclick="adjustStockLocal('${safeId}', -100)">-100</button>
+            <button type="button" class="chip" onclick="editIngredientItem('${safeId}')">កែ</button>
+            <button type="button" class="chip danger" onclick="deleteIngredientItem('${safeId}')">លុប</button>
+          </td>
+        </tr>
+      `;
+    }).join('') : '<tr><td colspan="6" style="color:var(--muted);">មិនទាន់មានវត្ថុធាតុដើមទេ — សូមបំពេញខាងលើ</td></tr>';
   }
+
+  const prodSel = document.getElementById('rcpProdSelect');
+  if (prodSel) {
+    const cur = prodSel.value;
+    prodSel.innerHTML = state.products.map(p => `<option value="${p.id}">${p.id}. ${p.name}</option>`).join('');
+    if (cur) prodSel.value = cur;
+  }
+
+  const ingSel = document.getElementById('rcpIngSelect');
+  if (ingSel) {
+    const cur = ingSel.value;
+    ingSel.innerHTML = state.ingredients.map(i => `<option value="${i.id}">${i.name} (${i.unit})</option>`).join('');
+    if (cur) ingSel.value = cur;
+  }
+
   const rTbody = document.getElementById('recipeTbody');
   if (rTbody) {
-    rTbody.innerHTML = state.recipes.map(r => `
-      <tr><td>${r.product_id}</td><td>${r.size}</td><td>${r.ingredient_id}</td><td>${r.qty_required}</td></tr>
-    `).join('');
+    rTbody.innerHTML = state.recipes.length ? state.recipes.map(r => {
+      const prod = state.products.find(p => String(p.id) === String(r.product_id));
+      const ing = state.ingredients.find(i => String(i.id) === String(r.ingredient_id));
+      const safeId = String(r.id || '').replace(/'/g, "\\'");
+      return `
+        <tr>
+          <td>${prod ? prod.name : r.product_id}</td>
+          <td>${r.size}</td>
+          <td>${ing ? ing.name : r.ingredient_id}</td>
+          <td>${r.qty_required} ${ing ? ing.unit : ''}</td>
+          <td class="row-flex">
+            <button type="button" class="chip" onclick="editRecipeItem('${safeId}')">កែ</button>
+            <button type="button" class="chip danger" onclick="deleteRecipeItem('${safeId}')">លុប</button>
+          </td>
+        </tr>
+      `;
+    }).join('') : '<tr><td colspan="5" style="color:var(--muted);">មិនទាន់មានរូបមន្តផ្សំទេ — សូមបំពេញខាងលើ</td></tr>';
   }
 }
 
 async function adjustStockLocal(id, delta) {
-  const item = state.ingredients.find(x => x.id === id);
+  const item = state.ingredients.find(x => String(x.id) === String(id));
   if (!item) return;
   item.stock_qty = Math.max(0, Number(item.stock_qty || 0) + delta);
   saveLocal();
@@ -1034,7 +1277,7 @@ function buildLocalAiFallback_(question) {
   if (q.includes('លក់ដាច់') || q.includes('top') || q.includes('best')) {
     const counts = {};
     state.orders.forEach(o => {
-      String(o.items_summary || '').split(',').forEach(part => {
+      getOrderItemsText_(o).split(',').forEach(part => {
         const clean = part.trim();
         if (!clean) return;
         const m = clean.match(/^(.*?)\s*x(\d+)$/i);
@@ -1145,7 +1388,7 @@ function exportOrdersCsv() {
   const rows = [['Code', 'Date', 'Items', 'Total KHR', 'Payment', 'Status', 'Synced']];
   state.orders.forEach(o => {
     const khr = o.total_khr ? Number(o.total_khr) : Math.round(Number(o.total_usd || 0) * rate);
-    rows.push([o.order_code, o.created_at, o.items_summary, khr, o.payment_method, o.status, o.synced]);
+    rows.push([o.order_code, o.created_at, getOrderItemsText_(o), khr, o.payment_method, o.status, o.synced]);
   });
   const blob = new Blob([rows.map(r => r.map(x => `"${String(x ?? '').replace(/"/g, '""')}"`).join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
   const a = document.createElement('a');
@@ -1210,4 +1453,5 @@ window.addEventListener('offline', updateNetworkUi);
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
+setSalesTodayDefault();
 renderAll();
