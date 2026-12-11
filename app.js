@@ -339,6 +339,12 @@ function switchTab(tab, btn) {
   document.getElementById('view-' + tab)?.classList.add('active');
   document.querySelectorAll('.nav-group button').forEach(b => b.classList.remove('active-tab'));
   if (btn) btn.classList.add('active-tab');
+  if (tab === 'sales') {
+    const dateInp = document.getElementById('salesDateFilter');
+    if (dateInp && !dateInp.value && !salesShowAll) {
+      dateInp.value = getLocalTodayStr_();
+    }
+  }
   if ((tab === 'sales' || tab === 'dashboard') && navigator.onLine && state.token) {
     pullServerBootstrap(false);
   }
