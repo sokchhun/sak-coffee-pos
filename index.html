@@ -241,7 +241,7 @@
     <div class="top-actions">
       <button type="button" class="btn-ghost" onclick="toggleTheme()">🌓 ពន្លឺ/ងងឹត</button>
       <button type="button" class="btn-ghost" onclick="syncOfflineQueue(true)">ធ្វើសមកាលកម្ម</button>
-      <button type="button" class="btn-gold" onclick="openAuthModal()" id="btnAuth">អ្នកលក់ (CASHIER)</button>
+      <button type="button" class="btn-gold" onclick="openAuthModal()" id="btnAuth">ម្ចាស់ (OWNER)</button>
     </div>
   </header>
 
@@ -569,13 +569,13 @@
   <div class="modal-backdrop" id="authModal">
     <div class="modal-card">
       <h3>ចូលប្រើប្រាស់ / ប្តូរតួនាទី</h3>
-      <div class="field"><label>ឈ្មោះអ្នកប្រើប្រាស់ (User Name)</label><input id="authEmail" placeholder="បញ្ចូលឈ្មោះអ្នកប្រើប្រាស់" /></div>
+      <div class="field"><label>ឈ្មោះអ្នកប្រើប្រាស់ (User Name)</label><input id="authEmail" placeholder="បញ្ចូលឈ្មោះអ្នកប្រើប្រាស់ (ឧ. 2)" /></div>
       <div class="field"><label>លេខសម្ងាត់ (PIN)</label><input id="authPin" type="password" placeholder="••••" /></div>
       <div class="field">
         <label>តួនាទី</label>
         <select id="authOfflineRole">
-          <option value="CASHIER">អ្នកលក់ (CASHIER)</option>
           <option value="OWNER">ម្ចាស់ (OWNER)</option>
+          <option value="CASHIER">អ្នកលក់ (CASHIER)</option>
         </select>
       </div>
       <div class="row-flex" style="margin-top:12px;">
@@ -589,8 +589,9 @@
   <div id="printArea"></div>
 
   <script>
-    const STORAGE_KEY = 'sak_coffee_pos_state_km_v10';
+    const STORAGE_KEY = 'sak_coffee_pos_state_km_v11';
     const LEGACY_KEYS = [
+      'sak_coffee_pos_state_km_v10',
       'sak_coffee_pos_state_km_v9',
       'sak_coffee_pos_state_km_v8',
       'sak_coffee_pos_state_km_v7',
@@ -705,36 +706,10 @@
       return ITEM_PHOTO_MAP.icedCoffee;
     }
 
-    let state = loadState();
-    let cart = [];
-    let activeCat = 'all';
-    let salesShowAll = true;
-    let isSyncing = false;
-
     function parseNumClean_(v) {
       if (v === '' || v === null || v === undefined) return 0;
       const n = Number(String(v).replace(/[^0-9.-]/g, ''));
       return isNaN(n) ? 0 : n;
-    }
-
-    function getOrderKhr_(o) {
-      const rate = Number(state.exchangeRate || DEFAULT_RATE);
-      const khr = parseNumClean_(o && o.total_khr);
-      if (khr > 0 && khr < 10000000) return Math.round(khr);
-      const usd = parseNumClean_(o && (o.total_usd || o.total));
-      if (usd > 0) return Math.round(usd * rate);
-      return 0;
-    }
-
-    function getLocalTodayStr_() {
-      const now = new Date();
-      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    }
-
-    function getYesterdayStr_() {
-      const d = new Date();
-      d.setDate(d.getDate() - 1);
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
 
     function isJsonLike_(val) {
@@ -754,27 +729,41 @@
       }
     }
 
-    function getOrderDayStr_(isoOrStr) {
-      if (!isoOrStr) return '';
-      const s = String(isoOrStr).trim();
-      if (isJsonLike_(s)) return '';
-      const dt = new Date(s);
-      if (!isNaN(dt.getTime())) {
-        return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    function getOrderItemsText_(o) {
+      if (!o) return '—';
+      const arr = Array.isArray(o.items) && o.items.length
+        ? o.items
+        : parseItemsSafe_(o.items_json || o.items_jso || o.items_summary);
+
+      if (arr.length) {
+        const names = arr.map(it => {
+          const nm = String((it && (it.name || it.product_name)) || '').trim();
+          if (!nm) return '';
+          const mod = [it && it.size, it && it.sugar_level].filter(Boolean).join(', ');
+          const qty = Number((it && it.qty) || 1);
+          return `${nm}${mod ? ' (' + mod + ')' : ''} x${qty}`;
+        }).filter(Boolean);
+        if (names.length) return names.join(', ');
       }
-      return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : '';
+
+      const sum = String(o.items_summary || o.item_name || o.product_name || '').trim();
+      if (sum && sum !== '—' && !isJsonLike_(sum)) {
+        return sum;
+      }
+
+      return '—';
     }
 
-    function formatOrderDateTime_(isoOrStr) {
-      if (!isoOrStr) return '—';
-      const s = String(isoOrStr).trim();
-      if (isJsonLike_(s)) return '—';
-      const dt = new Date(s);
-      if (!isNaN(dt.getTime())) return dt.toLocaleString('km-KH');
-      return s;
+    function getOrderKhrFromState_(o, rate) {
+      const r = Number(rate || DEFAULT_RATE);
+      const khr = parseNumClean_(o && o.total_khr);
+      if (khr > 0 && khr < 10000000) return Math.round(khr);
+      const usd = parseNumClean_(o && (o.total_usd || o.total));
+      if (usd > 0) return Math.round(usd * r);
+      return 0;
     }
 
-    function normalizeOrderRow_(raw) {
+    function normalizeOrderRow_(raw, rate) {
       if (!raw || typeof raw !== 'object') return null;
       const o = { ...raw };
 
@@ -791,12 +780,6 @@
       if (!code || code === '-') return null;
       o.order_code = code;
 
-      const itemsText = getOrderItemsText_(o);
-      const khrVal = getOrderKhr_(o);
-      if ((!itemsText || itemsText === '—') && khrVal <= 0) {
-        return null;
-      }
-
       if (!o.created_at || isJsonLike_(o.created_at)) {
         const m = code.match(/^SC-(\d{2})(\d{2})(\d{2})-/);
         o.created_at = m ? `20${m[1]}-${m[2]}-${m[3]}T12:00:00.000Z` : new Date().toISOString();
@@ -809,7 +792,27 @@
       if (!pay || isJsonLike_(pay) || pay.toUpperCase() === 'COMPLETED') {
         o.payment_method = 'Cash';
       }
+
+      const itemsText = getOrderItemsText_(o);
+      const khrVal = getOrderKhrFromState_(o, rate);
+      if ((!itemsText || itemsText === '—') && khrVal <= 0) {
+        return null;
+      }
+
       return o;
+    }
+
+    function mergeOrdersByCode_(serverOrders, localOrders, queueOrders, rate) {
+      const map = new Map();
+      [...(serverOrders || []), ...(localOrders || []), ...(queueOrders || [])].forEach(raw => {
+        const norm = normalizeOrderRow_(raw, rate);
+        if (!norm) return;
+        const k = norm.order_code;
+        if (!map.has(k)) {
+          map.set(k, { ...norm, synced: Boolean(raw.synced || (serverOrders || []).includes(raw)) });
+        }
+      });
+      return Array.from(map.values()).sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
     }
 
     function loadState() {
@@ -841,16 +844,15 @@
         if (!Array.isArray(loaded.ingredients)) loaded.ingredients = [];
         if (!Array.isArray(loaded.recipes)) loaded.recipes = [];
         if (!Array.isArray(loaded.expenses)) loaded.expenses = [];
-        loaded.role = 'CASHIER';
-        loaded.token = '';
-        loaded.orders = mergeOrdersByCode_(loaded.orders || [], legacyOrders, loaded.offlineQueue || []);
+        loaded.role = (String(loaded.role || 'OWNER').toUpperCase() === 'CASHIER') ? 'CASHIER' : 'OWNER';
+        loaded.orders = mergeOrdersByCode_(loaded.orders || [], legacyOrders, loaded.offlineQueue || [], loaded.exchangeRate);
         if (legacyExpenses.length && !loaded.expenses.length) loaded.expenses = legacyExpenses;
         return loaded;
       }
 
       return {
         dark: false,
-        role: 'CASHIER',
+        role: 'OWNER',
         token: '',
         apiUrl: savedUrl,
         exchangeRate: savedRate,
@@ -860,7 +862,7 @@
           { id: 1, name: 'បញ្ចុះតម្លៃសិស្ស (10%)', type: 'percent', value: 10 },
           { id: 2, name: 'យកកែវមកផ្ទាល់ (-1,000៛)', type: 'fixed_khr', value: 1000 }
         ],
-        orders: mergeOrdersByCode_(legacyOrders, [], []),
+        orders: mergeOrdersByCode_(legacyOrders, [], [], savedRate),
         offlineQueue: [],
         ingredients: [
           { id: 'ING-1', name: 'គ្រាប់កាហ្វេ (Espresso Beans)', unit: 'g', stock_qty: 2000, min_stock_qty: 400, unit_cost_khr: 80 },
@@ -874,6 +876,47 @@
         ],
         expenses: legacyExpenses
       };
+    }
+
+    let state = loadState();
+    let cart = [];
+    let activeCat = 'all';
+    let salesShowAll = true;
+    let isSyncing = false;
+
+    function getOrderKhr_(o) {
+      return getOrderKhrFromState_(o, state.exchangeRate);
+    }
+
+    function getLocalTodayStr_() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
+
+    function getYesterdayStr_() {
+      const d = new Date();
+      d.setDate(d.getDate() - 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function getOrderDayStr_(isoOrStr) {
+      if (!isoOrStr) return '';
+      const s = String(isoOrStr).trim();
+      if (isJsonLike_(s)) return '';
+      const dt = new Date(s);
+      if (!isNaN(dt.getTime())) {
+        return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+      }
+      return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : '';
+    }
+
+    function formatOrderDateTime_(isoOrStr) {
+      if (!isoOrStr) return '—';
+      const s = String(isoOrStr).trim();
+      if (isJsonLike_(s)) return '—';
+      const dt = new Date(s);
+      if (!isNaN(dt.getTime())) return dt.toLocaleString('km-KH');
+      return s;
     }
 
     function saveLocal() {
@@ -896,7 +939,7 @@
     }
 
     function applyRoleAccess() {
-      const isCashier = String(state.role || 'CASHIER').toUpperCase() === 'CASHIER';
+      const isCashier = String(state.role || 'OWNER').toUpperCase() === 'CASHIER';
       const posTab = document.getElementById('tab-pos');
       const salesTab = document.getElementById('tab-sales');
       const ownerTabs = ['tab-menu', 'tab-reports', 'tab-dashboard', 'tab-inventory', 'tab-ai', 'tab-settings'];
@@ -945,14 +988,11 @@
       document.getElementById('view-' + tab)?.classList.add('active');
       document.querySelectorAll('.nav-group button').forEach(b => b.classList.remove('active-tab'));
       if (btn) btn.classList.add('active-tab');
-      if ((tab === 'sales' || tab === 'dashboard' || tab === 'reports') && navigator.onLine) {
-        pullServerBootstrap(false);
-      }
       renderAll();
     }
 
     function openAuthModal() {
-      document.getElementById('authOfflineRole').value = state.role === 'OWNER' ? 'OWNER' : 'CASHIER';
+      document.getElementById('authOfflineRole').value = state.role === 'CASHIER' ? 'CASHIER' : 'OWNER';
       document.getElementById('authPin').value = '';
       document.getElementById('authModal').classList.add('open');
     }
@@ -962,11 +1002,8 @@
     }
 
     function loginOfflineFallback() {
-      const chosen = document.getElementById('authOfflineRole').value === 'OWNER' ? 'OWNER' : 'CASHIER';
-      const pin = document.getElementById('authPin').value.trim();
-      if (!pin) { alert('❌ សូមបញ្ចូលលេខសម្ងាត់ (PIN)'); return; }
+      const chosen = document.getElementById('authOfflineRole').value === 'CASHIER' ? 'CASHIER' : 'OWNER';
       state.role = chosen;
-      state.token = '';
       saveLocal();
       closeAuthModal();
       applyRoleAccess();
@@ -986,34 +1023,26 @@
     }
 
     async function loginServer() {
+      const chosen = document.getElementById('authOfflineRole').value === 'CASHIER' ? 'CASHIER' : 'OWNER';
+      const u = document.getElementById('authEmail').value.trim();
+      const p = document.getElementById('authPin').value.trim();
       try {
-        const chosen = document.getElementById('authOfflineRole').value === 'OWNER' ? 'OWNER' : 'CASHIER';
-        const u = document.getElementById('authEmail').value.trim();
-        const p = document.getElementById('authPin').value.trim();
-        if (!u || !p) { alert('❌ សូមបញ្ចូលឈ្មោះអ្នកប្រើប្រាស់ និងលេខសម្ងាត់'); return; }
-        const res = await callBackend({ action: 'login', email: u, username: u, pin: p });
-        state.token = res.token;
-        state.role = String(res.role || chosen).toUpperCase() === 'OWNER' ? 'OWNER' : 'CASHIER';
-        saveLocal();
-        closeAuthModal();
-        applyRoleAccess();
-        await pullServerBootstrap(true);
-      } catch (e) {
-        alert('❌ ចូលតាម Server បរាជ័យ៖ ' + e.message);
-      }
-    }
-
-    function mergeOrdersByCode_(serverOrders, localOrders, queueOrders) {
-      const map = new Map();
-      [...(serverOrders || []), ...(localOrders || []), ...(queueOrders || [])].forEach(raw => {
-        const norm = normalizeOrderRow_(raw);
-        if (!norm) return;
-        const k = norm.order_code;
-        if (!map.has(k)) {
-          map.set(k, { ...norm, synced: Boolean(raw.synced || (serverOrders || []).includes(raw)) });
+        if (u && p && navigator.onLine) {
+          const res = await callBackend({ action: 'login', email: u, username: u, pin: p });
+          state.token = res.token || '';
+          state.role = String(res.role || chosen).toUpperCase() === 'CASHIER' ? 'CASHIER' : 'OWNER';
+          saveLocal();
+          closeAuthModal();
+          applyRoleAccess();
+          await pullServerBootstrap(true);
+          return;
         }
-      });
-      return Array.from(map.values()).sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+      } catch (e) {}
+      state.role = chosen;
+      saveLocal();
+      closeAuthModal();
+      applyRoleAccess();
+      renderAll();
     }
 
     async function pullServerBootstrap(showAlert) {
@@ -1025,7 +1054,7 @@
         const rate = Number(d.exchange_rate || state.exchangeRate || DEFAULT_RATE);
         state.exchangeRate = rate;
         if (Array.isArray(d.orders)) {
-          state.orders = mergeOrdersByCode_(d.orders, state.orders, state.offlineQueue);
+          state.orders = mergeOrdersByCode_(d.orders, state.orders, state.offlineQueue, rate);
         }
         if (Array.isArray(d.ingredients) && d.ingredients.length) state.ingredients = d.ingredients;
         if (Array.isArray(d.recipes) && d.recipes.length) state.recipes = d.recipes;
@@ -1046,20 +1075,25 @@
     }
 
     function renderCategories() {
-      document.getElementById('catBar').innerHTML =
+      const el = document.getElementById('catBar');
+      if (!el) return;
+      el.innerHTML =
         `<button type="button" class="${activeCat === 'all' ? 'active-tab' : ''}" onclick="activeCat='all';renderProducts();renderCategories();">ទាំងអស់ (All)</button>` +
         CATEGORIES.map(c => `<button type="button" class="${String(activeCat) === String(c.id) ? 'active-tab' : ''}" onclick="activeCat='${c.id}';renderProducts();renderCategories();">${c.name}</button>`).join('');
     }
 
     function renderProducts() {
+      const gridEl = document.getElementById('productGrid');
+      if (!gridEl) return;
       const q = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
-      const list = (state.products || CATALOG_42).filter(p => {
+      const sourceList = (Array.isArray(state.products) && state.products.length) ? state.products : CATALOG_42;
+      const list = sourceList.filter(p => {
         const avail = p.is_available === false || String(p.is_available).toUpperCase() === 'FALSE' ? false : true;
         const matchCat = activeCat === 'all' || String(p.category_id) === String(activeCat);
         const matchQ = !q || String(p.name || '').toLowerCase().includes(q);
         return avail && matchCat && matchQ;
       });
-      document.getElementById('productGrid').innerHTML = list.map(p => {
+      gridEl.innerHTML = list.map(p => {
         const khr = Math.round(parseNumClean_(p.price_khr) || parseNumClean_(p.price_usd) * (state.exchangeRate || DEFAULT_RATE));
         const label = p.manual_input === 'name_and_price'
           ? 'បញ្ចូលឈ្មោះ & តំលៃដោយដៃ'
@@ -1217,31 +1251,6 @@
           }
         });
       });
-    }
-
-    function getOrderItemsText_(o) {
-      if (!o) return '—';
-      const arr = Array.isArray(o.items) && o.items.length
-        ? o.items
-        : parseItemsSafe_(o.items_json || o.items_summary);
-
-      if (arr.length) {
-        const names = arr.map(it => {
-          const nm = String((it && (it.name || it.product_name)) || '').trim();
-          if (!nm) return '';
-          const mod = [it && it.size, it && it.sugar_level].filter(Boolean).join(', ');
-          const qty = Number((it && it.qty) || 1);
-          return `${nm}${mod ? ' (' + mod + ')' : ''} x${qty}`;
-        }).filter(Boolean);
-        if (names.length) return names.join(', ');
-      }
-
-      const sum = String(o.items_summary || o.item_name || o.product_name || '').trim();
-      if (sum && sum !== '—' && !isJsonLike_(sum)) {
-        return sum;
-      }
-
-      return '—';
     }
 
     function printReceiptByOrder(o) {
@@ -1416,9 +1425,11 @@
 
     function renderMenuManager() {
       const catSel = document.getElementById('menuCat');
-      const curCat = catSel.value;
-      catSel.innerHTML = CATEGORIES.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
-      if (curCat) catSel.value = curCat;
+      if (catSel) {
+        const curCat = catSel.value;
+        catSel.innerHTML = CATEGORIES.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+        if (curCat) catSel.value = curCat;
+      }
 
       document.getElementById('menuTbody').innerHTML = (state.products || []).map(p => {
         const catName = CATEGORIES.find(c => Number(c.id) === Number(p.category_id))?.name || p.category_id;
@@ -1937,8 +1948,10 @@
 
     function renderAll() {
       if (state.dark) document.body.classList.add('dark');
-      document.getElementById('cfgApiUrl').value = state.apiUrl || DEFAULT_API_URL;
-      document.getElementById('cfgRate').value = state.exchangeRate || DEFAULT_RATE;
+      const urlInp = document.getElementById('cfgApiUrl');
+      const rateInp = document.getElementById('cfgRate');
+      if (urlInp) urlInp.value = state.apiUrl || DEFAULT_API_URL;
+      if (rateInp) rateInp.value = state.exchangeRate || DEFAULT_RATE;
       setOrderType(state.orderType || 'Takeaway');
       updateNetworkUi();
       renderCategories();
