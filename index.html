@@ -589,8 +589,10 @@
   <div id="printArea"></div>
 
   <script>
-    const STORAGE_KEY = 'sak_coffee_pos_state_km_v8';
+    const STORAGE_KEY = 'sak_coffee_pos_state_km_v10';
     const LEGACY_KEYS = [
+      'sak_coffee_pos_state_km_v9',
+      'sak_coffee_pos_state_km_v8',
       'sak_coffee_pos_state_km_v7',
       'sak_coffee_pos_state_km_v6',
       'sak_coffee_pos_state_km_v5',
@@ -776,30 +778,24 @@
       if (!raw || typeof raw !== 'object') return null;
       const o = { ...raw };
 
-      let parsedItems = parseItemsSafe_(o.items);
-      if (!parsedItems.length) {
-        for (const k of Object.keys(o)) {
-          const candidate = parseItemsSafe_(o[k]);
-          if (candidate.length && candidate[0] && (candidate[0].name || candidate[0].product_id)) {
-            parsedItems = candidate;
-            if (k === 'created_at') o.created_at = '';
-            if (k === 'items_summary') o.items_summary = '';
-            break;
-          }
-        }
+      if (isJsonLike_(o.created_at) && !o.items_json) {
+        o.items_json = String(o.created_at).trim();
+        o.created_at = '';
       }
-      if (parsedItems.length) {
-        o.items = parsedItems;
-        o.items_summary = parsedItems.map(it => {
-          const nm = String(it.name || it.product_name || '').trim();
-          const mod = [it.size, it.sugar_level].filter(Boolean).join(', ');
-          return `${nm}${mod ? ' (' + mod + ')' : ''} x${it.qty || 1}`;
-        }).join(', ');
+      if (isJsonLike_(o.items_summary) && !o.items_json) {
+        o.items_json = String(o.items_summary).trim();
+        o.items_summary = '';
       }
 
       const code = String(o.order_code || o.id || '').trim();
       if (!code || code === '-') return null;
       o.order_code = code;
+
+      const itemsText = getOrderItemsText_(o);
+      const khrVal = getOrderKhr_(o);
+      if ((!itemsText || itemsText === '—') && khrVal <= 0) {
+        return null;
+      }
 
       if (!o.created_at || isJsonLike_(o.created_at)) {
         const m = code.match(/^SC-(\d{2})(\d{2})(\d{2})-/);
@@ -1225,18 +1221,26 @@
 
     function getOrderItemsText_(o) {
       if (!o) return '—';
-      const arr = Array.isArray(o.items) && o.items.length ? o.items : parseItemsSafe_(o.items_json || o.items_summary || o.created_at);
+      const arr = Array.isArray(o.items) && o.items.length
+        ? o.items
+        : parseItemsSafe_(o.items_json || o.items_summary);
+
       if (arr.length) {
         const names = arr.map(it => {
-          const nm = String(it.name || it.product_name || '').trim();
+          const nm = String((it && (it.name || it.product_name)) || '').trim();
           if (!nm) return '';
-          const mod = [it.size, it.sugar_level].filter(Boolean).join(', ');
-          return `${nm}${mod ? ' (' + mod + ')' : ''} x${it.qty || 1}`;
+          const mod = [it && it.size, it && it.sugar_level].filter(Boolean).join(', ');
+          const qty = Number((it && it.qty) || 1);
+          return `${nm}${mod ? ' (' + mod + ')' : ''} x${qty}`;
         }).filter(Boolean);
         if (names.length) return names.join(', ');
       }
+
       const sum = String(o.items_summary || o.item_name || o.product_name || '').trim();
-      if (sum && !isJsonLike_(sum)) return sum;
+      if (sum && sum !== '—' && !isJsonLike_(sum)) {
+        return sum;
+      }
+
       return '—';
     }
 
