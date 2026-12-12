@@ -41,6 +41,13 @@
     button, input, select { font-family: inherit; }
     button { cursor: pointer; }
 
+    body.locked #appHeader,
+    body.locked #appMain {
+      filter: blur(6px);
+      pointer-events: none;
+      user-select: none;
+    }
+
     header {
       background: var(--coffee);
       color: #fff;
@@ -59,6 +66,7 @@
       display: inline-flex; align-items: center; gap: 6px;
       background: rgba(255,255,255,0.12);
       padding: 4px 10px; border-radius: 999px; font-size: 12px;
+      margin-top: 3px;
     }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; }
     .dot.offline { background: #ef4444; }
@@ -186,17 +194,23 @@
     }
 
     .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.55);
+      position: fixed; inset: 0; background: rgba(0,0,0,0.68);
       display: none; align-items: center; justify-content: center; z-index: 60; padding: 14px;
     }
     .modal-backdrop.open { display: flex; }
     .modal-card {
       background: var(--surface); border: 1px solid var(--border);
-      border-radius: 14px; max-width: 420px; width: 100%; padding: 16px;
+      border-radius: 14px; max-width: 420px; width: 100%; padding: 18px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.35);
     }
-    .modal-card h3 { margin: 0 0 8px; }
-    .modal-card .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
-    .modal-card label { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .modal-card h3 { margin: 0 0 6px; font-size: 18px; }
+    .modal-sub { font-size: 12px; color: var(--muted); margin-bottom: 14px; line-height: 1.5; }
+    .modal-card .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+    .modal-card label { font-size: 12px; color: var(--muted); font-weight: 700; }
+    .auth-err {
+      color: var(--err); font-size: 12px; font-weight: 700;
+      min-height: 18px; margin-bottom: 8px;
+    }
 
     #printArea { display: none; }
     @media print {
@@ -216,14 +230,15 @@
     }
   </style>
 </head>
-<body>
-  <header>
+<body class="locked">
+  <header id="appHeader">
     <div>
       <div class="brand-title">ស័ក្តិ កាហ្វេ (Sak Coffee)</div>
       <div class="status-pill">
         <span class="dot" id="netDot"></span>
         <span id="netStatusText">តភ្ជាប់អ៊ីនធឺណិត</span>
         <span id="queueBadge">• រង់ចាំបញ្ជូន: 0</span>
+        <span id="activeUserLabel">• គណនី៖ -</span>
       </div>
     </div>
 
@@ -241,11 +256,12 @@
     <div class="top-actions">
       <button type="button" class="btn-ghost" onclick="toggleTheme()">🌓 ពន្លឺ/ងងឹត</button>
       <button type="button" class="btn-ghost" onclick="syncOfflineQueue(true)">ធ្វើសមកាលកម្ម</button>
-      <button type="button" class="btn-gold" onclick="openAuthModal()" id="btnAuth">ម្ចាស់ (OWNER)</button>
+      <button type="button" class="btn-gold" onclick="openAuthModal(false)" id="btnAuth">ចូលគណនី</button>
+      <button type="button" class="btn-ghost" onclick="logoutSession()" id="btnLogout">ចាកចេញ</button>
     </div>
   </header>
 
-  <main>
+  <main id="appMain">
     <section id="view-pos" class="view active">
       <div class="pos-layout">
         <div>
@@ -566,31 +582,35 @@
     </section>
   </main>
 
-  <div class="modal-backdrop" id="authModal">
+  <!-- Modal បង្ខំឱ្យដាក់ USER និង PIN ជាដាច់ខាត -->
+  <div class="modal-backdrop open" id="authModal">
     <div class="modal-card">
-      <h3>ចូលប្រើប្រាស់ / ប្តូរតួនាទី</h3>
-      <div class="field"><label>ឈ្មោះអ្នកប្រើប្រាស់ (User Name)</label><input id="authEmail" placeholder="បញ្ចូលឈ្មោះអ្នកប្រើប្រាស់ (ឧ. 2)" /></div>
-      <div class="field"><label>លេខសម្ងាត់ (PIN)</label><input id="authPin" type="password" placeholder="••••" /></div>
-      <div class="field">
-        <label>តួនាទី</label>
-        <select id="authOfflineRole">
-          <option value="OWNER">ម្ចាស់ (OWNER)</option>
-          <option value="CASHIER">អ្នកលក់ (CASHIER)</option>
-        </select>
-      </div>
-      <div class="row-flex" style="margin-top:12px;">
-        <button type="button" class="primary" onclick="loginServer()">ចូលតាម Server</button>
-        <button type="button" class="secondary" onclick="loginOfflineFallback()">ចូលប្រើក្រៅបណ្តាញ</button>
-      </div>
-      <button type="button" class="secondary" style="width:100%;margin-top:8px;" onclick="closeAuthModal()">បិទ</button>
+      <h3>🔐 ចូលគណនី — ស័ក្តិ កាហ្វេ</h3>
+      <div class="modal-sub">សូមបញ្ចូល <strong>ឈ្មោះអ្នកប្រើប្រាស់ (USER)</strong> និង <strong>លេខសម្ងាត់ (PIN)</strong> ដើម្បីចូលប្រើប្រាស់ប្រព័ន្ធ។</div>
+      <form onsubmit="submitAuthLogin(event)">
+        <div class="field">
+          <label for="authEmail">ឈ្មោះអ្នកប្រើប្រាស់ (USER)</label>
+          <input id="authEmail" placeholder="បញ្ចូលឈ្មោះអ្នកប្រើប្រាស់ (ឧ. owner / cashier / 2 / 1)" required />
+        </div>
+        <div class="field">
+          <label for="authPin">លេខសម្ងាត់ (PIN)</label>
+          <input id="authPin" type="password" placeholder="បញ្ចូល PIN" required />
+        </div>
+        <div class="auth-err" id="authErrorMsg"></div>
+        <div class="row-flex">
+          <button type="submit" class="primary">ចូលប្រើប្រាស់</button>
+          <button type="button" class="secondary" id="btnCancelAuth" onclick="closeAuthModal()">បិទ</button>
+        </div>
+      </form>
     </div>
   </div>
 
   <div id="printArea"></div>
 
   <script>
-    const STORAGE_KEY = 'sak_coffee_pos_state_km_v11';
+    const STORAGE_KEY = 'sak_coffee_pos_state_km_v12';
     const LEGACY_KEYS = [
+      'sak_coffee_pos_state_km_v11',
       'sak_coffee_pos_state_km_v10',
       'sak_coffee_pos_state_km_v9',
       'sak_coffee_pos_state_km_v8',
@@ -608,6 +628,12 @@
     const SAVED_RATE_KEY = 'sak_coffee_saved_rate';
     const DEFAULT_RATE = 4000;
     const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbwa1xRYNdi5sFEYoLQgQiH23W6JdLHwcEjES4-0vZjMRVVcNTeJg5NmLBcEYF5WsFE/exec';
+
+    // គណនីសម្រាប់ចូលប្រើប្រាស់ (ត្រូវមានទាំង USER និង PIN)
+    const LOCAL_ACCOUNTS = [
+      { user: 'owner', pin: '1234', role: 'OWNER', label: 'ម្ចាស់ហាង (owner)' },
+      { user: 'cashier', pin: '0000', role: 'CASHIER', label: 'អ្នកលក់ (cashier)' }
+    ];
 
     const CATEGORIES = [
       { id: 1, name: 'ភេសជ្ជៈក្ដៅ (Hot Drinks)' },
@@ -759,7 +785,7 @@
       const khr = parseNumClean_(o && o.total_khr);
       if (khr > 0 && khr < 10000000) return Math.round(khr);
       const usd = parseNumClean_(o && (o.total_usd || o.total));
-      if (usd > 0) return Math.round(usd * r);
+      if (usd > 0 && usd < 10000) return Math.round(usd * r);
       return 0;
     }
 
@@ -844,7 +870,11 @@
         if (!Array.isArray(loaded.ingredients)) loaded.ingredients = [];
         if (!Array.isArray(loaded.recipes)) loaded.recipes = [];
         if (!Array.isArray(loaded.expenses)) loaded.expenses = [];
-        loaded.role = (String(loaded.role || 'OWNER').toUpperCase() === 'CASHIER') ? 'CASHIER' : 'OWNER';
+        // ទាមទារ Login ដោយ USER + PIN រាល់ពេលបើក/Refresh ទំព័រ
+        loaded.authenticated = false;
+        loaded.role = 'CASHIER';
+        loaded.username = '';
+        loaded.token = '';
         loaded.orders = mergeOrdersByCode_(loaded.orders || [], legacyOrders, loaded.offlineQueue || [], loaded.exchangeRate);
         if (legacyExpenses.length && !loaded.expenses.length) loaded.expenses = legacyExpenses;
         return loaded;
@@ -852,7 +882,9 @@
 
       return {
         dark: false,
-        role: 'OWNER',
+        authenticated: false,
+        role: 'CASHIER',
+        username: '',
         token: '',
         apiUrl: savedUrl,
         exchangeRate: savedRate,
@@ -922,7 +954,19 @@
     function saveLocal() {
       localStorage.setItem(SAVED_URL_KEY, String(state.apiUrl || DEFAULT_API_URL).trim());
       localStorage.setItem(SAVED_RATE_KEY, String(state.exchangeRate || DEFAULT_RATE));
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        dark: state.dark,
+        apiUrl: state.apiUrl,
+        exchangeRate: state.exchangeRate,
+        orderType: state.orderType,
+        products: state.products,
+        discounts: state.discounts,
+        orders: state.orders,
+        offlineQueue: state.offlineQueue,
+        ingredients: state.ingredients,
+        recipes: state.recipes,
+        expenses: state.expenses
+      }));
       updateNetworkUi();
     }
 
@@ -939,7 +983,18 @@
     }
 
     function applyRoleAccess() {
-      const isCashier = String(state.role || 'OWNER').toUpperCase() === 'CASHIER';
+      const isAuth = Boolean(state.authenticated);
+      document.body.classList.toggle('locked', !isAuth);
+
+      const cancelBtn = document.getElementById('btnCancelAuth');
+      if (cancelBtn) cancelBtn.style.display = isAuth ? '' : 'none';
+
+      const modal = document.getElementById('authModal');
+      if (!isAuth && modal) {
+        modal.classList.add('open');
+      }
+
+      const isCashier = String(state.role || 'CASHIER').toUpperCase() === 'CASHIER';
       const posTab = document.getElementById('tab-pos');
       const salesTab = document.getElementById('tab-sales');
       const ownerTabs = ['tab-menu', 'tab-reports', 'tab-dashboard', 'tab-inventory', 'tab-ai', 'tab-settings'];
@@ -951,14 +1006,23 @@
         if (el) el.style.display = isCashier ? 'none' : '';
       });
 
-      document.getElementById('btnAuth').textContent = isCashier ? 'អ្នកលក់ (CASHIER)' : 'ម្ចាស់ (OWNER)';
+      document.getElementById('btnAuth').textContent = !isAuth
+        ? 'ចូលគណនី'
+        : (isCashier ? 'អ្នកលក់ (CASHIER)' : 'ម្ចាស់ (OWNER)');
 
-      const activeView = document.querySelector('.view.active');
-      const activeId = activeView ? activeView.id : 'view-pos';
-      if (isCashier && activeId !== 'view-pos' && activeId !== 'view-sales') {
-        switchTab('pos', posTab);
-      } else if (!isCashier && activeId === 'view-pos') {
-        switchTab('sales', salesTab);
+      const uLbl = document.getElementById('activeUserLabel');
+      if (uLbl) {
+        uLbl.textContent = isAuth ? `• គណនី៖ ${state.username || state.role}` : '• គណនី៖ មិនទាន់ចូល';
+      }
+
+      if (isAuth) {
+        const activeView = document.querySelector('.view.active');
+        const activeId = activeView ? activeView.id : 'view-pos';
+        if (isCashier && activeId !== 'view-pos' && activeId !== 'view-sales') {
+          switchTab('pos', posTab);
+        } else if (!isCashier && activeId === 'view-pos') {
+          switchTab('sales', salesTab);
+        }
       }
     }
 
@@ -984,6 +1048,10 @@
     }
 
     function switchTab(tab, btn) {
+      if (!state.authenticated) {
+        openAuthModal(true);
+        return;
+      }
       document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
       document.getElementById('view-' + tab)?.classList.add('active');
       document.querySelectorAll('.nav-group button').forEach(b => b.classList.remove('active-tab'));
@@ -991,23 +1059,32 @@
       renderAll();
     }
 
-    function openAuthModal() {
-      document.getElementById('authOfflineRole').value = state.role === 'CASHIER' ? 'CASHIER' : 'OWNER';
+    function openAuthModal(forceRequired) {
+      document.getElementById('authErrorMsg').textContent = '';
       document.getElementById('authPin').value = '';
+      if (!state.authenticated || forceRequired) {
+        document.getElementById('authEmail').value = '';
+      }
       document.getElementById('authModal').classList.add('open');
+      setTimeout(() => document.getElementById('authEmail')?.focus(), 50);
     }
 
     function closeAuthModal() {
+      if (!state.authenticated) {
+        document.getElementById('authErrorMsg').textContent = 'សូមបញ្ចូល USER និង PIN ដើម្បីចូលប្រើប្រាស់';
+        return;
+      }
       document.getElementById('authModal').classList.remove('open');
     }
 
-    function loginOfflineFallback() {
-      const chosen = document.getElementById('authOfflineRole').value === 'CASHIER' ? 'CASHIER' : 'OWNER';
-      state.role = chosen;
-      saveLocal();
-      closeAuthModal();
+    function logoutSession() {
+      state.authenticated = false;
+      state.token = '';
+      state.username = '';
+      state.role = 'CASHIER';
+      cart = [];
       applyRoleAccess();
-      renderAll();
+      openAuthModal(true);
     }
 
     async function callBackend(payload) {
@@ -1022,27 +1099,56 @@
       return json;
     }
 
-    async function loginServer() {
-      const chosen = document.getElementById('authOfflineRole').value === 'CASHIER' ? 'CASHIER' : 'OWNER';
-      const u = document.getElementById('authEmail').value.trim();
-      const p = document.getElementById('authPin').value.trim();
-      try {
-        if (u && p && navigator.onLine) {
+    async function submitAuthLogin(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('authErrorMsg');
+      errEl.textContent = '';
+
+      const u = String(document.getElementById('authEmail').value || '').trim();
+      const p = String(document.getElementById('authPin').value || '').trim();
+
+      if (!u || !p) {
+        errEl.textContent = 'សូមបញ្ចូលទាំង USER និង PIN';
+        return;
+      }
+
+      // ១. ពិនិត្យគណនីមូលដ្ឋាន (owner / 1234 និង cashier / 0000)
+      const localMatch = LOCAL_ACCOUNTS.find(
+        acc => acc.user.toLowerCase() === u.toLowerCase() && acc.pin === p
+      );
+      if (localMatch) {
+        state.authenticated = true;
+        state.role = localMatch.role;
+        state.username = localMatch.user;
+        state.token = '';
+        saveLocal();
+        document.getElementById('authModal').classList.remove('open');
+        applyRoleAccess();
+        renderAll();
+        if (navigator.onLine) pullServerBootstrap(false);
+        return;
+      }
+
+      // ២. ពិនិត្យជាមួយ Server (Google Sheet users)
+      if (navigator.onLine) {
+        try {
           const res = await callBackend({ action: 'login', email: u, username: u, pin: p });
+          state.authenticated = true;
           state.token = res.token || '';
-          state.role = String(res.role || chosen).toUpperCase() === 'CASHIER' ? 'CASHIER' : 'OWNER';
+          state.username = String(res.username || u);
+          state.role = String(res.role || 'CASHIER').toUpperCase() === 'OWNER' ? 'OWNER' : 'CASHIER';
           saveLocal();
-          closeAuthModal();
+          document.getElementById('authModal').classList.remove('open');
           applyRoleAccess();
-          await pullServerBootstrap(true);
+          await pullServerBootstrap(false);
+          return;
+        } catch (err) {
+          errEl.textContent = '❌ USER ឬ PIN មិនត្រឹមត្រូវ';
           return;
         }
-      } catch (e) {}
-      state.role = chosen;
-      saveLocal();
-      closeAuthModal();
-      applyRoleAccess();
-      renderAll();
+      }
+
+      errEl.textContent = '❌ USER ឬ PIN មិនត្រឹមត្រូវ';
     }
 
     async function pullServerBootstrap(showAlert) {
@@ -1966,7 +2072,6 @@
     }
 
     renderAll();
-    if (navigator.onLine) pullServerBootstrap(false);
   </script>
 </body>
 </html>
