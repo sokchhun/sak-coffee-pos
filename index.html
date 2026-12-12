@@ -582,7 +582,6 @@
     </section>
   </main>
 
-  <!-- Modal បង្ខំឱ្យដាក់ USER និង PIN ជាដាច់ខាត -->
   <div class="modal-backdrop open" id="authModal">
     <div class="modal-card">
       <h3>🔐 ចូលគណនី — ស័ក្តិ កាហ្វេ</h3>
@@ -590,7 +589,7 @@
       <form onsubmit="submitAuthLogin(event)">
         <div class="field">
           <label for="authEmail">ឈ្មោះអ្នកប្រើប្រាស់ (USER)</label>
-          <input id="authEmail" placeholder="បញ្ចូលឈ្មោះអ្នកប្រើប្រាស់ (ឧ. owner / cashier / 2 / 1)" required />
+          <input id="authEmail" placeholder="បញ្ចូលឈ្មោះអ្នកប្រើប្រាស់ (ឧ. 1 ឬ 2)" required />
         </div>
         <div class="field">
           <label for="authPin">លេខសម្ងាត់ (PIN)</label>
@@ -608,31 +607,15 @@
   <div id="printArea"></div>
 
   <script>
-    const STORAGE_KEY = 'sak_coffee_pos_state_km_v12';
-    const LEGACY_KEYS = [
-      'sak_coffee_pos_state_km_v11',
-      'sak_coffee_pos_state_km_v10',
-      'sak_coffee_pos_state_km_v9',
-      'sak_coffee_pos_state_km_v8',
-      'sak_coffee_pos_state_km_v7',
-      'sak_coffee_pos_state_km_v6',
-      'sak_coffee_pos_state_km_v5',
-      'sak_coffee_pos_state_km_v4',
-      'sak_coffee_pos_state_km_v3',
-      'sak_coffee_pos_state_km_v2',
-      'sak_coffee_pos_state_0612_v2',
-      'sak_coffee_pos_state_0612_v1',
-      'sak_coffee_pos_state_khr'
-    ];
+    const STORAGE_KEY = 'sak_coffee_pos_state_km_v13';
     const SAVED_URL_KEY = 'sak_coffee_saved_api_url';
     const SAVED_RATE_KEY = 'sak_coffee_saved_rate';
     const DEFAULT_RATE = 4000;
     const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbwa1xRYNdi5sFEYoLQgQiH23W6JdLHwcEjES4-0vZjMRVVcNTeJg5NmLBcEYF5WsFE/exec';
 
-    // គណនីសម្រាប់ចូលប្រើប្រាស់ (ត្រូវមានទាំង USER និង PIN)
     const LOCAL_ACCOUNTS = [
-      { user: 'owner', pin: '1234', role: 'OWNER', label: 'ម្ចាស់ហាង (owner)' },
-      { user: 'cashier', pin: '0000', role: 'CASHIER', label: 'អ្នកលក់ (cashier)' }
+      { user: '1', pin: '1111', role: 'CASHIER', label: 'អ្នកលក់ (User: 1)' },
+      { user: '2', pin: '8888', role: 'OWNER', label: 'ម្ចាស់ហាង (User: 2)' }
     ];
 
     const CATEGORIES = [
@@ -783,9 +766,12 @@
     function getOrderKhrFromState_(o, rate) {
       const r = Number(rate || DEFAULT_RATE);
       const khr = parseNumClean_(o && o.total_khr);
-      if (khr > 0 && khr < 10000000) return Math.round(khr);
+      if (khr >= 100 && khr < 1000000) return Math.round(khr);
+
       const usd = parseNumClean_(o && (o.total_usd || o.total));
-      if (usd > 0 && usd < 10000) return Math.round(usd * r);
+      if (usd >= 100 && usd < 1000000) return Math.round(usd);
+      if (usd > 0 && usd < 100) return Math.round(usd * r);
+
       return 0;
     }
 
@@ -848,18 +834,6 @@
         if (raw) loaded = JSON.parse(raw);
       } catch (e) {}
 
-      const legacyOrders = [];
-      const legacyExpenses = [];
-      LEGACY_KEYS.forEach(k => {
-        try {
-          const r = localStorage.getItem(k);
-          if (!r) return;
-          const obj = JSON.parse(r);
-          if (obj && Array.isArray(obj.orders)) legacyOrders.push(...obj.orders);
-          if (obj && Array.isArray(obj.expenses)) legacyExpenses.push(...obj.expenses);
-        } catch (e) {}
-      });
-
       const savedUrl = localStorage.getItem(SAVED_URL_KEY) || DEFAULT_API_URL;
       const savedRate = Number(localStorage.getItem(SAVED_RATE_KEY) || DEFAULT_RATE);
 
@@ -870,13 +844,11 @@
         if (!Array.isArray(loaded.ingredients)) loaded.ingredients = [];
         if (!Array.isArray(loaded.recipes)) loaded.recipes = [];
         if (!Array.isArray(loaded.expenses)) loaded.expenses = [];
-        // ទាមទារ Login ដោយ USER + PIN រាល់ពេលបើក/Refresh ទំព័រ
         loaded.authenticated = false;
         loaded.role = 'CASHIER';
         loaded.username = '';
         loaded.token = '';
-        loaded.orders = mergeOrdersByCode_(loaded.orders || [], legacyOrders, loaded.offlineQueue || [], loaded.exchangeRate);
-        if (legacyExpenses.length && !loaded.expenses.length) loaded.expenses = legacyExpenses;
+        loaded.orders = mergeOrdersByCode_(loaded.orders || [], [], loaded.offlineQueue || [], loaded.exchangeRate);
         return loaded;
       }
 
@@ -894,7 +866,7 @@
           { id: 1, name: 'បញ្ចុះតម្លៃសិស្ស (10%)', type: 'percent', value: 10 },
           { id: 2, name: 'យកកែវមកផ្ទាល់ (-1,000៛)', type: 'fixed_khr', value: 1000 }
         ],
-        orders: mergeOrdersByCode_(legacyOrders, [], [], savedRate),
+        orders: [],
         offlineQueue: [],
         ingredients: [
           { id: 'ING-1', name: 'គ្រាប់កាហ្វេ (Espresso Beans)', unit: 'g', stock_qty: 2000, min_stock_qty: 400, unit_cost_khr: 80 },
@@ -906,7 +878,7 @@
           { id: 'RCP-2', product_id: 8, size: 'M', ingredient_id: 'ING-2', qty_required: 150 },
           { id: 'RCP-3', product_id: 8, size: 'M', ingredient_id: 'ING-3', qty_required: 100 }
         ],
-        expenses: legacyExpenses
+        expenses: []
       };
     }
 
@@ -1112,7 +1084,6 @@
         return;
       }
 
-      // ១. ពិនិត្យគណនីមូលដ្ឋាន (owner / 1234 និង cashier / 0000)
       const localMatch = LOCAL_ACCOUNTS.find(
         acc => acc.user.toLowerCase() === u.toLowerCase() && acc.pin === p
       );
@@ -1129,7 +1100,6 @@
         return;
       }
 
-      // ២. ពិនិត្យជាមួយ Server (Google Sheet users)
       if (navigator.onLine) {
         try {
           const res = await callBackend({ action: 'login', email: u, username: u, pin: p });
